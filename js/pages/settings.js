@@ -15,6 +15,7 @@ import {
 } from '../store.js';
 import { esc, confirmDialog, toast, downloadFile, copyText, fmtTimestamp } from '../utils.js';
 import { getAdapters, isAdapterConfigured, runAdapterSync } from '../adapters.js';
+import { buildAllNotesMarkdown, contentNoteDates } from '../notebook-export.js';
 import { getWeekInfo, clampWeek, getWeekDates, parityLabel, fmtMD, fmtYMD, parseYMD, getWeekday } from '../schedule-logic.js';
 
 const ADAPTER_SAMPLE = `window.StudyCockpit.registerAdapter({
@@ -187,6 +188,7 @@ export function render(root, ctx) {
       <p class="muted small">所有数据保存在当前浏览器的 localStorage 中（当前约 ${(storageSize() / 1024).toFixed(1)} KB：${counts.courses} 门课程、${counts.tasks} 个任务、${counts.notes} 天记事、${counts.projects} 个项目、${counts.platforms} 个平台入口）。更换设备或清理浏览器前，请先导出备份。</p>
       <div class="data-actions">
         <button type="button" class="btn btn-primary" id="export-btn">${icon('download', 15)} 导出全部数据</button>
+        <button type="button" class="btn" id="export-notes-btn">${icon('notebook', 15)} 导出记事与学习收获（Markdown）</button>
         <button type="button" class="btn" id="import-btn">${icon('upload', 15)} 导入备份</button>
         <input type="file" id="import-file" accept="application/json,.json" hidden>
         <button type="button" class="btn" id="reset-demo-btn">恢复示例数据</button>
@@ -384,6 +386,14 @@ export function render(root, ctx) {
     const payload = exportPayload();
     downloadFile(`学习驾驶舱-备份-${fmtYMD(new Date())}.json`, JSON.stringify(payload, null, 2));
     toast('已导出全部数据，请妥善保存备份文件', 'success');
+  });
+  page.querySelector('#export-notes-btn').addEventListener('click', () => {
+    if (!contentNoteDates().length) {
+      toast('还没有记事内容可导出', 'warning');
+      return;
+    }
+    downloadFile(`学习记事-全部-${fmtYMD(new Date())}.md`, buildAllNotesMarkdown(), 'text/markdown;charset=utf-8');
+    toast('已导出全部记事与学习收获（Markdown）', 'success');
   });
   const importInput = page.querySelector('#import-file');
   page.querySelector('#import-btn').addEventListener('click', () => importInput.click());

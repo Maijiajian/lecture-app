@@ -66,23 +66,6 @@ function courseBlocks(settings, week, includeInactive) {
   return parts.join('');
 }
 
-function mobileCourseCard(c, settings) {
-  const color = courseColor(c.color);
-  const span = c.endPeriod > c.startPeriod ? `${c.startPeriod}-${c.endPeriod}` : `${c.startPeriod}`;
-  const range = getPeriodRange(settings.periods, c.startPeriod, c.endPeriod);
-  return `<div class="day-course ${c.status === 'inactive' ? 'inactive' : ''}" style="--course-color:${color.light}" data-course-id="${esc(c.id)}">
-    <div class="day-course-time"><strong>第${span}节</strong>${esc(range.text)}</div>
-    <div class="day-course-body">
-      <div class="day-course-name">${c.status === 'inactive' ? '<em class="cb-tag">非本周</em>' : ''}${esc(c.name)}</div>
-      <div class="day-course-meta">
-        ${c.room ? `<span>${icon('pin', 12)} ${esc(c.room)}</span>` : ''}
-        ${c.teacher ? `<span>${icon('user', 12)} ${esc(c.teacher)}</span>` : ''}
-        <span>${esc(describeWeekSegments(parseWeekSpec(c.weeks).segments) || c.weeks)}</span>
-      </div>
-    </div>
-  </div>`;
-}
-
 export function render(root, ctx) {
   const settings = state.settings;
   const now = new Date();
@@ -90,15 +73,11 @@ export function render(root, ctx) {
   const currentWeek = clampWeek(info.week, settings.totalWeeks);
   const qWeek = Number(ctx.query.get('week'));
   const week = Number.isFinite(qWeek) && qWeek >= 1 ? clampWeek(qWeek, settings.totalWeeks) : currentWeek;
-  const qDay = Number(ctx.query.get('day'));
-  const defaultDay = week === currentWeek ? info.weekday : 1;
-  const activeDay = Number.isFinite(qDay) && qDay >= 1 && qDay <= 7 ? Math.round(qDay) : defaultDay;
 
   const weekDates = getWeekDates(settings.semesterStart, week);
   const todayStr = fmtYMD(now);
   const periodCount = settings.periods.length;
   const activeCourses = getActiveCoursesInWeek(state.courses, week);
-  const dayCourses = getCoursesForDay(state.courses, week, activeDay, { includeInactive: showInactive });
 
   const page = document.createElement('div');
   page.className = 'page schedule-page';
@@ -124,7 +103,7 @@ export function render(root, ctx) {
     </div>
 
     <div class="card schedule-board-wrap">
-      <div class="schedule-board" style="--slots:${periodCount}; --slot-h: 62px">
+      <div class="schedule-board" style="--slots:${periodCount}">
         <div class="sched-corner">节次</div>
         ${weekDates
           .map((d, i) => {
@@ -144,23 +123,6 @@ export function render(root, ctx) {
       </div>
     </div>
 
-    <div class="card mobile-schedule">
-      <div class="day-tabs">
-        ${weekDates
-          .map((d, i) => {
-            const day = i + 1;
-            const isToday = fmtYMD(d) === todayStr;
-            return `<button class="day-tab ${day === activeDay ? 'active' : ''} ${isToday ? 'is-today' : ''}" data-day-tab="${day}">${WEEKDAY_NAMES[i]}<small>${fmtMD(d)}${isToday ? ' · 今天' : ''}</small></button>`;
-          })
-          .join('')}
-      </div>
-      ${
-        dayCourses.length
-          ? dayCourses.map((c) => mobileCourseCard(c, settings)).join('')
-          : `<div class="empty-block">${icon('sun', 26)}<strong>${WEEKDAY_NAMES[activeDay - 1]} 没有课程</strong><button class="btn btn-sm" data-add-day="${activeDay}">${icon('plus', 14)} 添加课程</button></div>`
-      }
-    </div>
-
     <div class="schedule-legend">
       <span class="legend-item"><i class="legend-swatch"></i> 本周课程</span>
       <span class="legend-item"><i class="legend-swatch inactive"></i> 非本周（单双周交替）</span>
@@ -169,10 +131,8 @@ export function render(root, ctx) {
     </div>
   `;
 
-  const goWeek = (nextWeek, day) => {
-    const params = { week: nextWeek };
-    if (day) params.day = day;
-    ctx.setQuery(params);
+  const goWeek = (nextWeek) => {
+    ctx.setQuery({ week: nextWeek });
   };
 
   page.addEventListener('click', (e) => {
@@ -183,11 +143,6 @@ export function render(root, ctx) {
     }
     if (e.target.closest('[data-week-today]')) {
       goWeek(currentWeek);
-      return;
-    }
-    const dayTab = e.target.closest('[data-day-tab]');
-    if (dayTab) {
-      ctx.setQuery({ week, day: Number(dayTab.dataset.dayTab) });
       return;
     }
     const addBtn = e.target.closest('[data-add-day]');
@@ -212,7 +167,7 @@ export function render(root, ctx) {
     ctx.refresh();
   });
   page.querySelector('#add-course-btn').addEventListener('click', () => {
-    openCourseModal(null, { day: activeDay, startPeriod: 1 }, () => ctx.refresh());
+    openCourseModal(null, { day: info.weekday, startPeriod: 1 }, () => ctx.refresh());
   });
 
   root.replaceChildren(page);

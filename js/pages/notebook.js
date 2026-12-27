@@ -1,6 +1,6 @@
 import { icon } from '../icons.js';
 import { state, save, emit, getNote, noteHasContent, createTask } from '../store.js';
-import { esc, toast, debounce, hhmm, fmtDateCN, fmtTimestamp, truncate } from '../utils.js';
+import { esc, toast, debounce, hhmm, fmtDateCN, fmtTimestamp, truncate, openModal, downloadFile, copyText } from '../utils.js';
 import {
   fmtYMD,
   parseYMD,
@@ -8,12 +8,19 @@ import {
   getWeekInfo,
   clampWeek,
   getWeekday,
+  getWeekDates,
+  fmtMD,
   WEEKDAY_NAMES,
   getCoursesForDay,
-  getPeriodRange,
   parityLabel,
-  parseLocalDateTime,
 } from '../schedule-logic.js';
+import {
+  buildDayMarkdown,
+  buildWeekMarkdown,
+  buildAllNotesMarkdown,
+  contentNoteDates,
+  weekHasContent,
+} from '../notebook-export.js';
 
 let selectedDate = null;
 let calCursor = null; // 'YYYY-MM'
@@ -134,7 +141,10 @@ function buildHtml() {
         <button type="button" class="btn btn-sm" data-date-step="1">后一天 ${icon('chevronRight', 14)}</button>
         ${selectedDate !== todayStr ? `<button type="button" class="btn btn-sm btn-primary-soft" data-go-today>今天</button>` : `<span class="chip chip-accent">${icon('today', 13)} 今天</span>`}
       </div>
-      <span class="save-indicator" id="save-indicator">${note?.updatedAt ? `上次保存 ${fmtTimestamp(note.updatedAt).slice(11)}` : '自动保存已开启'}</span>
+      <div class="date-nav">
+        <span class="save-indicator" id="save-indicator">${note?.updatedAt ? `上次保存 ${fmtTimestamp(note.updatedAt).slice(11)}` : '自动保存已开启'}</span>
+        <button type="button" class="btn btn-sm btn-primary-soft" id="export-note-btn">${icon('download', 14)} 导出记事</button>
+      </div>
     </div>
 
     <div class="notebook-layout">
@@ -293,6 +303,11 @@ export function render(root, ctx) {
         goDate(fmtYMD(new Date()));
         return;
       }
+      if (e.target.closest('#export-note-btn')) {
+        persist.flush();
+        openExportModal(selectedDate);
+        return;
+      }
       const convertBtn = e.target.closest('[data-convert-line]');
       if (convertBtn) {
         persist.flush();
@@ -328,4 +343,81 @@ export function render(root, ctx) {
   };
 
   paint();
+}
+
+function openExportModal(dateStr) {
+  const settings = state.settings;
+  const d = parseYMD(dateStr);
+  const info = getWeekInfo(d, settings.semesterStart, settings.totalWeeks);
+  const week = clampWeek(info.week, settings.totalWeeks);
+  const weekDates = getWeekDates(settings.semesterStart, week);
+  const weekRange = `${fmtMD(weekDates[0])} – ${fmtMD(weekDates[6])}`;
+  const noteDays = contentNoteDates().length;
+  const todayStr = fmtYMD(new Date());
+
+  const body = `
+    <div class="export-options">
+      <button type="button" class="export-option" data-export="day">
+        ${icon('notebook', 18)}
+        <span><strong>当日记事 · ${esc(fmtDateCN(d))}</strong><small>Markdown，含当日课程与完成的任务</small></span>
+      </button>
+      <button type="button" class="export-option" data-export="week">
+        ${icon('calendar', 18)}
+        <span><strong>本周学习总结 · 第 ${week} 周（${weekRange}）</strong><small>含本周学习收获汇总、完成任务与每日详情</small></span>
+      </button>
+      <button type="button" class="export-option" data-export="all">
+        ${icon('database', 18)}
+        <span><strong>全部记事 · 共 ${noteDays} 天</strong><small>按日期归档的完整 Markdown，可保存到 Obsidian / Notion / Word</small></span>
+      </button>
+      <button type="button" class="export-option" data-export="copy">
+        ${icon('copy', 18)}
+        <span><strong>复制当日内容</strong><small>以 Markdown 文本复制到剪贴板</small></span>
+      </button>
+    </div>
+    <p class="modal-text muted small" style="margin-top: 12px">导出文件为 UTF-8 编码的 .md 文本，可直接用记事本、Typora、Obsidian、Notion 等打开。</p>`;
+
+  openModal({
+    title: '导出记事与学习收获',
+    body,
+    size: 'md',
+    onMount(wrap, close) {
+      wrap.addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-export]');
+        if (!btn) return;
+        const kind = btn.dataset.export;
+        if (kind === 'day') {
+          if (!noteHasContent(getNote(dateStr))) {
+            toast('当日还没有记事内容', 'warning');
+            return;
+          }
+          downloadFile(`学习记事-${dateStr}.md`, buildDayMarkdown(dateStr), 'text/markdown;charset=utf-8');
+          toast('已导出当日记事（Markdown）', 'success');
+          close();
+        } else if (kind === 'week') {
+          if (!weekHasContent(week)) {
+            toast('本周还没有记事内容', 'warning');
+            return;
+          }
+          downloadFile(`学习记事-第${week}周-${fmtYMD(weekDates[0])}.md`, buildWeekMarkdown(week), 'text/markdown;charset=utf-8');
+          toast(`已导出第 ${week} 周学习总结（Markdown）`, 'success');
+          close();
+        } else if (kind === 'all') {
+          if (!contentNoteDates().length) {
+            toast('还没有记事内容可导出', 'warning');
+            return;
+          }
+          downloadFile(`学习记事-全部-${todayStr}.md`, buildAllNotesMarkdown(), 'text/markdown;charset=utf-8');
+          toast('已导出全部记事（Markdown）', 'success');
+          close();
+        } else if (kind === 'copy') {
+          if (!noteHasContent(getNote(dateStr))) {
+            toast('当日还没有记事内容', 'warning');
+            return;
+          }
+          const ok = await copyText(buildDayMarkdown(dateStr));
+          toast(ok ? '当日记事已复制到剪贴板' : '复制失败，请改用导出文件', ok ? 'success' : 'error');
+        }
+      });
+    },
+  });
 }

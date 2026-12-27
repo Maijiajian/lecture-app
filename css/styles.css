@@ -1632,9 +1632,10 @@ input[type='datetime-local']::-webkit-calendar-picker-indicator {
   overflow-x: auto;
 }
 .schedule-board {
+  --slot-h: 62px;
   display: grid;
   grid-template-columns: 60px repeat(7, minmax(0, 1fr));
-  grid-template-rows: auto repeat(var(--slots, 10), var(--slot-h, 62px));
+  grid-template-rows: auto repeat(var(--slots, 10), var(--slot-h));
   gap: 6px;
   min-width: 820px;
 }
@@ -1838,116 +1839,103 @@ input[type='datetime-local']::-webkit-calendar-picker-indicator {
   border: 1px dashed rgba(96, 165, 250, 0.35);
 }
 
-.mobile-schedule {
-  display: none;
-  padding: 14px;
-}
-.day-tabs {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-  margin-bottom: 12px;
-  scrollbar-width: none;
-}
-.day-tabs::-webkit-scrollbar {
-  display: none;
-}
-.day-tab {
-  flex: 1 0 auto;
-  min-width: 62px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  padding: 7px 8px;
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  background: rgba(12, 26, 56, 0.4);
-  color: var(--text-2);
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  font-family: inherit;
-  line-height: 1.3;
-}
-.day-tab small {
-  font-size: 10.5px;
-  color: var(--text-3);
-  font-weight: 500;
-}
-.day-tab.active {
-  background: var(--accent-grad);
-  border-color: transparent;
-  color: #04122b;
-}
-.day-tab.active small {
-  color: rgba(4, 18, 43, 0.75);
-}
-.day-tab.is-today:not(.active) {
-  border-color: rgba(34, 211, 238, 0.5);
-}
-.day-course {
-  display: flex;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 14px;
-  background: rgba(15, 30, 62, 0.55);
-  border: 1px solid var(--border);
-  border-left: 5px solid var(--course-color, #4f8ef7);
-}
-.day-course + .day-course {
-  margin-top: 10px;
-}
-.day-course.inactive {
-  opacity: 0.55;
-}
-.day-course-time {
-  min-width: 66px;
-  font-size: 11px;
-  color: var(--text-3);
-  line-height: 1.45;
-  font-variant-numeric: tabular-nums;
-}
-.day-course-time strong {
-  display: block;
-  font-size: 12.5px;
-  color: var(--text);
-}
-.day-course-body {
-  flex: 1;
-  min-width: 0;
-}
-.day-course-name {
-  font-weight: 700;
-  font-size: 14px;
-  line-height: 1.4;
-  word-break: break-word;
-}
-.day-course-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  font-size: 12px;
-  color: var(--text-2);
-  margin-top: 4px;
-}
-
+/* 移动端：保留和课表图片一致的整周网格排布（左侧节次时间 + 7 天列） */
 @media (max-width: 900px) {
-  .schedule-board-wrap {
-    display: none;
-  }
-  .mobile-schedule {
-    display: block;
-  }
   .schedule-toolbar {
     padding: 12px;
+    gap: 10px;
   }
   .week-select-wrap select {
     font-size: 14px;
   }
-  .schedule-legend {
+  .schedule-board-wrap {
+    padding: 8px 6px;
+    overflow-x: auto;
+  }
+  .schedule-board {
+    --slot-h: 56px;
+    grid-template-columns: 30px repeat(7, minmax(0, 1fr));
+    gap: 3px;
+    min-width: 330px;
+  }
+  .sched-corner {
+    font-size: 9px;
+  }
+  .sched-day-head {
+    padding: 5px 0;
+    font-size: 11.5px;
+    border-radius: 8px;
+  }
+  .sched-day-head small {
+    font-size: 9.5px;
+    margin-top: 1px;
+  }
+  .today-tag {
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    padding: 0;
+    margin-left: 2px;
+    border-radius: 50%;
+    overflow: hidden;
+    font-size: 0;
+    vertical-align: 2px;
+  }
+  .time-cell {
+    font-size: 8px;
+    line-height: 1.25;
+    border-radius: 7px;
+    gap: 1px;
+  }
+  .time-cell strong {
+    font-size: 12px;
+  }
+  .slot-cell {
+    border-radius: 7px;
+  }
+  .slot-cell:hover::after {
+    font-size: 14px;
+  }
+  .course-block {
+    padding: 5px 4px;
+    border-radius: 8px;
+    gap: 1px;
+    font-size: 10.5px;
+    line-height: 1.3;
+  }
+  .cb-name {
+    font-size: 10.5px;
+    -webkit-line-clamp: 8;
+    line-height: 1.3;
+  }
+  .course-block.short .cb-name {
+    -webkit-line-clamp: 8;
+  }
+  .course-block.compact .cb-name {
+    -webkit-line-clamp: 3;
+  }
+  .cb-meta {
+    font-size: 9px;
+    line-height: 1.25;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    word-break: break-all;
+  }
+  .cb-time {
     display: none;
+  }
+  .cb-tag {
+    font-size: 8.5px;
+    padding: 0 3px;
+    margin-right: 2px;
+    border-radius: 4px;
+  }
+  .schedule-legend {
+    font-size: 11px;
+    gap: 6px 12px;
+    padding: 0 2px;
   }
 }
 
@@ -2599,6 +2587,48 @@ input[type='datetime-local']::-webkit-calendar-picker-indicator {
   margin-top: 14px;
   padding-top: 12px;
   border-top: 1px dashed rgba(96, 165, 250, 0.18);
+}
+
+.export-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.export-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(15, 30, 62, 0.55);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  font-size: 13.5px;
+  transition: 0.15s;
+}
+.export-option:hover {
+  border-color: var(--border-strong);
+  background: rgba(30, 58, 110, 0.62);
+}
+.export-option .ico {
+  color: var(--accent-2);
+  flex-shrink: 0;
+}
+.export-option strong {
+  display: block;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.export-option small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--text-3);
+  margin-top: 2px;
+  line-height: 1.45;
 }
 
 @media (max-width: 960px) {

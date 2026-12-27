@@ -1,6 +1,7 @@
 import { icon } from '../icons.js';
 import { state, getNote, noteHasContent, noteCharCount, noteStreak } from '../store.js';
-import { esc } from '../utils.js';
+import { esc, toast, downloadFile } from '../utils.js';
+import { buildSummaryMarkdown } from '../notebook-export.js';
 import {
   fmtYMD,
   addDays,
@@ -95,6 +96,15 @@ export function render(root, ctx) {
   page.className = 'page stats-page';
 
   page.innerHTML = `
+    <div class="card projects-toolbar">
+      <div>
+        <strong style="font-size: 14px">学习收获总结</strong>
+        <span class="muted small" style="margin-left: 8px">汇总记事本里的学习收获、完成任务与项目进度，可导出为 Markdown</span>
+      </div>
+      <span class="grow"></span>
+      <button type="button" class="btn btn-primary btn-sm" id="export-summary-btn">${icon('download', 14)} 导出学习总结</button>
+    </div>
+
     <section class="stat-grid">
       ${statCard('tasks', '任务完成率', `${rate}%`, `${doneTasks.length} / ${total} 项已完成`, 'accent')}
       ${statCard('check', '本周完成任务', `${doneThisWeek} 项`, `本周为第 ${week} 周 · ${parityLabel(week)}`, 'success')}
@@ -166,6 +176,11 @@ export function render(root, ctx) {
       }
     </section>
   `;
+
+  page.querySelector('#export-summary-btn').addEventListener('click', () => {
+    downloadFile(`学习收获总结-${todayStr}.md`, buildSummaryMarkdown(), 'text/markdown;charset=utf-8');
+    toast('已导出学习收获总结（Markdown）', 'success');
+  });
 
   root.replaceChildren(page);
 }
