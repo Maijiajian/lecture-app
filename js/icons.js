@@ -53,6 +53,7 @@ const ICONS = {
   database:
     '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>',
   arrowRight: '<path d="M5 12h14M12 5l7 7-7 7"/>',
+  bookmark: '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
   dot: '<circle cx="12" cy="12" r="3"/>',
 };
 

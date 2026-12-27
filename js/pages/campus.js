@@ -2,6 +2,7 @@ import { icon } from '../icons.js';
 import { state, savePlatform, deletePlatform } from '../store.js';
 import { esc, openModal, confirmDialog, toast, copyText, hostOf } from '../utils.js';
 import { getAdapters, isAdapterConfigured } from '../adapters.js';
+import { openJwImportModal } from '../jw-import.js';
 
 const PLATFORM_CATS = ['WebVPN', '教务', '作业', '课程', '其他'];
 const PLATFORM_COLORS = ['blue', 'cyan', 'violet', 'amber', 'green', 'rose'];
@@ -40,6 +41,7 @@ function platformCard(p) {
              <button type="button" class="btn btn-sm" data-copy-url="${esc(p.id)}">${icon('copy', 14)} 复制链接</button>`
           : ''
       }
+      ${p.id === 'p-jw' || p.category === '教务' ? `<button type="button" class="btn btn-sm btn-primary-soft" data-jw-import>${icon('upload', 14)} 导入课表</button>` : ''}
       <span class="grow"></span>
       <button type="button" class="icon-btn icon-btn-sm" data-platform-edit="${esc(p.id)}" title="编辑平台" aria-label="编辑平台">${icon('edit', 15)}</button>
       <button type="button" class="icon-btn icon-btn-sm" data-platform-delete="${esc(p.id)}" title="删除平台" aria-label="删除平台">${icon('trash', 15)}</button>
@@ -94,6 +96,10 @@ export function render(root, ctx) {
   page.addEventListener('click', async (e) => {
     if (e.target.closest('#add-platform-btn')) {
       openPlatformModal(null, () => ctx.refresh());
+      return;
+    }
+    if (e.target.closest('[data-jw-import]')) {
+      openJwImportModal({ onDone: () => ctx.navigate('#/schedule') });
       return;
     }
     const copyBtn = e.target.closest('[data-copy-url]');

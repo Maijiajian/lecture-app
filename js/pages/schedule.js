@@ -2,6 +2,7 @@ import { icon } from '../icons.js';
 import { courseColor, COURSE_COLOR_KEYS } from '../course-colors.js';
 import { state, createCourse, updateCourse, deleteCourse } from '../store.js';
 import { esc, openModal, confirmDialog, toast } from '../utils.js';
+import { openJwImportModal, decodeJwParam } from '../jw-import.js';
 import {
   parseWeekSpec,
   normalizeWeekSpec,
@@ -98,6 +99,7 @@ export function render(root, ctx) {
       </div>
       <div class="toolbar-actions">
         <label class="check-inline"><input type="checkbox" id="show-inactive" ${showInactive ? 'checked' : ''}> 显示非本周课程</label>
+        <button class="btn btn-sm btn-primary-soft" id="jw-import-btn" title="从教务系统导入课表并自动编排">${icon('upload', 15)} 教务导入</button>
         <button class="btn btn-primary btn-sm" id="add-course-btn">${icon('plus', 15)} 添加课程</button>
       </div>
     </div>
@@ -169,8 +171,30 @@ export function render(root, ctx) {
   page.querySelector('#add-course-btn').addEventListener('click', () => {
     openCourseModal(null, { day: info.weekday, startPeriod: 1 }, () => ctx.refresh());
   });
+  page.querySelector('#jw-import-btn').addEventListener('click', () => {
+    openJwImportModal({ onDone: () => ctx.refresh() });
+  });
 
   root.replaceChildren(page);
+
+  // 书签小助手 / 外部链接携带的教务数据：#/schedule?jw=<数据> 或 ?import=paste
+  const jwParam = ctx.query.get('jw');
+  const wantsImport = ctx.query.get('import');
+  if (jwParam || wantsImport) {
+    const tuples = jwParam ? decodeJwParam(jwParam) : null;
+    try {
+      history.replaceState(null, '', `${location.pathname}${location.search}#/schedule`);
+    } catch {
+      /* ignore */
+    }
+    setTimeout(() => {
+      openJwImportModal({
+        initialItems: tuples && tuples.length ? tuples : null,
+        onDone: () => ctx.refresh(),
+      });
+      if (jwParam && (!tuples || !tuples.length)) toast('教务链接中的数据无法解析，请改用粘贴或书签重新导入', 'error', 4200);
+    }, 80);
+  }
 }
 
 function openCourseDetail(course, week, onChanged) {

@@ -459,6 +459,42 @@ export function deleteCourse(id) {
   }
 }
 
+/* ---------- 教务导入 ---------- */
+
+function courseKey(c) {
+  return [c.name, c.day, c.startPeriod, c.endPeriod, c.weeks, c.room].join('|');
+}
+
+// 批量导入课程并编排：replace 覆盖当前课表；merge 仅追加不重复的课程
+export function importCourses(candidates, { mode = 'replace' } = {}) {
+  const incoming = [];
+  const seen = new Set();
+  for (const raw of candidates || []) {
+    if (!raw || !raw.name) continue;
+    const c = normalizeCourse({ ...raw, id: raw.id || uid('c') });
+    const key = courseKey(c);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    incoming.push(c);
+  }
+  let added = 0;
+  if (mode === 'merge') {
+    const existing = new Set(state.courses.map(courseKey));
+    for (const c of incoming) {
+      const key = courseKey(c);
+      if (existing.has(key)) continue;
+      existing.add(key);
+      state.courses.push(c);
+      added++;
+    }
+  } else {
+    state.courses.splice(0, state.courses.length, ...incoming);
+    added = incoming.length;
+  }
+  commit();
+  return added;
+}
+
 /* ---------- 项目 ---------- */
 
 export function createProject(partial = {}) {
