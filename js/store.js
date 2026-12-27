@@ -15,7 +15,13 @@ export const DEFAULT_PERIODS = [
   { start: '16:35', end: '17:20' },
   { start: '19:00', end: '19:45' },
   { start: '19:50', end: '20:35' },
+  { start: '20:45', end: '21:30' },
+  { start: '21:35', end: '22:20' },
 ];
+
+// 内置示例课表的版本号：升级后自动把「未改动过的旧示例课表」替换为新版课表
+export const SEED_REVISION = 2;
+export const SEED_TOTAL_WEEKS = 22;
 
 export const DEFAULT_PLATFORMS = [
   {
@@ -52,21 +58,59 @@ export const DEFAULT_PLATFORMS = [
   },
 ];
 
-// 依据课表截图整理的示例课表（第 17 周；双周课程在单周显示为「非本周」）
+// 依据教务官方课表 PDF（麦家健 2026-2027 学年第 1 学期，打印日期 2026-12-27）整理的完整课表：
+// 24 个上课时段，同名课程统一配色；单双周、单次周（如「仅第 13 周」）均已标注
 const SEED_COURSES = [
-  { name: '复变函数和积分变换', teacher: '鲍江宏', room: 'A1206', campus: '大学城校区', day: 1, startPeriod: 1, endPeriod: 2, weeks: '1-18', color: 'rose' },
-  { name: '理论力学I', teacher: '容亮湾', room: 'A2501', campus: '大学城校区', day: 1, startPeriod: 3, endPeriod: 4, weeks: '1-18', color: 'violet' },
-  { name: '网球III', teacher: '', room: '大学城校区网球场', campus: '大学城校区', day: 1, startPeriod: 5, endPeriod: 6, weeks: '2-18双', color: 'amber', note: '双周上课，单周在课表中淡显为「非本周」' },
-  { name: '毛泽东思想和中国特色社会主义理论体系概论', teacher: '', room: '大学城校区', campus: '大学城校区', day: 2, startPeriod: 5, endPeriod: 6, weeks: '1-18', color: 'blue', note: '截图信息被截断，教室与教师请按教务系统补充' },
-  { name: '马克思主义基本原理', teacher: '王晓珍', room: 'A1307', campus: '大学城校区', day: 2, startPeriod: 7, endPeriod: 8, weeks: '1-18', color: 'rose' },
-  { name: '电路II', teacher: '曾军', room: 'A3407', campus: '大学城校区', day: 3, startPeriod: 1, endPeriod: 2, weeks: '1-18', color: 'rose' },
-  { name: '复变函数和积分变换', teacher: '鲍江宏', room: 'A3207', campus: '大学城校区', day: 3, startPeriod: 3, endPeriod: 4, weeks: '2-18双', color: 'rose', note: '双周上课，单周在课表中淡显为「非本周」' },
-  { name: '理论力学I', teacher: '容亮湾', room: 'A2501', campus: '大学城校区', day: 3, startPeriod: 5, endPeriod: 8, weeks: '1-18', color: 'violet' },
-  { name: '毛泽东思想和中国特色社会主义理论体系概论', teacher: '', room: '大学城校区', campus: '大学城校区', day: 4, startPeriod: 1, endPeriod: 2, weeks: '1-18', color: 'blue', note: '截图信息被截断，教室与教师请按教务系统补充' },
-  { name: '马克思主义理论与实践', teacher: '', room: 'A1207', campus: '大学城校区', day: 4, startPeriod: 5, endPeriod: 6, weeks: '1-18', color: 'blue', note: '截图信息被截断，教师请按教务系统补充' },
-  { name: '智能配送管理', teacher: '石永强', room: 'A3203', campus: '大学城校区', day: 4, startPeriod: 9, endPeriod: 10, weeks: '1-18', color: 'blue' },
-  { name: '电路II', teacher: '曾军', room: 'A1207', campus: '大学城校区', day: 5, startPeriod: 5, endPeriod: 8, weeks: '1-18', color: 'rose' },
+  // 周一
+  { name: '复变函数和积分变换', teacher: '鲍江宏', room: 'A1206', campus: '大学城校区', day: 1, startPeriod: 1, endPeriod: 2, weeks: '5-18', color: 'rose', note: '学分 3.0 · 教学班 (2026-2027-1)-040102651-06' },
+  { name: '理论力学Ⅰ', teacher: '容亮湾', room: 'A2501', campus: '大学城校区', day: 1, startPeriod: 3, endPeriod: 4, weeks: '5-17', color: 'violet', note: '学分 4.0 · 教学班 (2026-2027-1)-033100983-01' },
+  { name: '网球Ⅲ', teacher: '李卫国', room: '大学城校区网球场', campus: '大学城校区', day: 1, startPeriod: 5, endPeriod: 6, weeks: '1-16,21-22', color: 'amber', note: '学分 1.0 · 教学班 (2026-2027-1)-010803-03' },
+  { name: '大学物理Ⅲ(二)', teacher: '王小伍', room: 'A1408', campus: '大学城校区', day: 1, startPeriod: 9, endPeriod: 10, weeks: '5-16', color: 'cyan', note: '学分 4.0 · 教学班 (2026-2027-1)-041100341-09' },
+  // 周二
+  { name: '毛泽东思想和中国特色社会主义理论体系概论', teacher: '李义', room: 'A1206', campus: '大学城校区', day: 2, startPeriod: 5, endPeriod: 6, weeks: '5-18', color: 'blue', note: '学分 2.5 · 教学班 (2026-2027-1)-031101424-12' },
+  { name: '马克思主义基本原理', teacher: '王晓珍', room: 'A1307', campus: '大学城校区', day: 2, startPeriod: 7, endPeriod: 8, weeks: '5-18', color: 'green', note: '学分 2.5 · 教学班 (2026-2027-1)-031101522-19' },
+  { name: '马克思主义基本原理', teacher: '王晓珍', room: 'A1307', campus: '大学城校区', day: 2, startPeriod: 9, endPeriod: 10, weeks: '1-4', color: 'green', note: '学分 2.5 · 教学班 (2026-2027-1)-031101522-19' },
+  // 周三
+  { name: '电路Ⅱ', teacher: '曾军', room: 'A3407', campus: '大学城校区', day: 3, startPeriod: 1, endPeriod: 2, weeks: '5-17', color: 'orange', note: '学分 4.0 · 教学班 (2026-2027-1)-024100291-01' },
+  { name: '复变函数和积分变换', teacher: '鲍江宏', room: 'A3207', campus: '大学城校区', day: 3, startPeriod: 3, endPeriod: 4, weeks: '6-18双', color: 'rose', note: '学分 3.0 · 双周上课，单周在课表中淡显为「非本周」' },
+  { name: '理论力学Ⅰ', teacher: '容亮湾', room: 'A2501', campus: '大学城校区', day: 3, startPeriod: 5, endPeriod: 6, weeks: '17', color: 'violet', note: '学分 4.0 · 仅第 17 周' },
+  { name: '理论力学Ⅰ', teacher: '容亮湾', room: 'A2501', campus: '大学城校区', day: 3, startPeriod: 5, endPeriod: 7, weeks: '5-16', color: 'violet', note: '学分 4.0 · 连上 3 节' },
+  { name: '大学物理实验(一)', teacher: '杨日福', room: '实验室', campus: '大学城校区', day: 3, startPeriod: 9, endPeriod: 12, weeks: '1-15单', color: 'green', note: '学分 1.0 · 单周连上 4 节（第 9-12 节）' },
+  // 周四
+  { name: '毛泽东思想和中国特色社会主义理论体系概论', teacher: '李义', room: 'A1207', campus: '大学城校区', day: 4, startPeriod: 1, endPeriod: 2, weeks: '14-17', color: 'blue', note: '学分 2.5 · 教学班 (2026-2027-1)-031101424-12' },
+  { name: '大学物理Ⅲ(二)', teacher: '王小伍', room: 'A1408', campus: '大学城校区', day: 4, startPeriod: 5, endPeriod: 6, weeks: '5-11', color: 'cyan', note: '学分 4.0 · 教学班 (2026-2027-1)-041100341-09' },
+  { name: '大学物理Ⅲ(二)', teacher: '王小伍', room: '非课室3', campus: '大学城校区', day: 4, startPeriod: 5, endPeriod: 6, weeks: '12', color: 'cyan', note: '学分 4.0 · 仅第 12 周，教室为「非课室3」' },
+  { name: '形势与政策', teacher: '卢旺', room: 'A1101', campus: '大学城校区', day: 4, startPeriod: 5, endPeriod: 6, weeks: '13', color: 'amber', note: '学分 2.0 · 仅第 13 周' },
+  { name: '马克思主义理论与实践', teacher: '张萌', room: 'A1207', campus: '大学城校区', day: 4, startPeriod: 5, endPeriod: 6, weeks: '16', color: 'green', note: '学分 2.0 · 仅第 16 周' },
+  { name: '智能配送管理', teacher: '石永强', room: 'A3203', campus: '大学城校区', day: 4, startPeriod: 9, endPeriod: 10, weeks: '14', color: 'indigo', note: '学分 2.0 · 仅第 14 周' },
+  { name: '智能配送管理', teacher: '石永强', room: 'A3203', campus: '大学城校区', day: 4, startPeriod: 9, endPeriod: 11, weeks: '4-13', color: 'indigo', note: '学分 2.0 · 连上 3 节' },
+  // 周五
+  { name: '电路实验', teacher: '崔瀛', room: '实验室', campus: '大学城校区', day: 5, startPeriod: 1, endPeriod: 4, weeks: '10-13', color: 'indigo', note: '学分 0.5 · 连上 4 节（第 1-4 节）' },
+  { name: '电路Ⅱ', teacher: '曾军', room: 'A1207', campus: '大学城校区', day: 5, startPeriod: 5, endPeriod: 6, weeks: '17', color: 'orange', note: '学分 4.0 · 仅第 17 周' },
+  { name: '电路Ⅱ', teacher: '曾军', room: 'A1207', campus: '大学城校区', day: 5, startPeriod: 5, endPeriod: 7, weeks: '5-16', color: 'orange', note: '学分 4.0 · 连上 3 节' },
+  { name: '大学物理Ⅲ(二)', teacher: '王小伍', room: 'A1408', campus: '大学城校区', day: 5, startPeriod: 9, endPeriod: 10, weeks: '5-16', color: 'cyan', note: '学分 4.0 · 教学班 (2026-2027-1)-041100341-09' },
+  // 周六
+  { name: '复变函数和积分变换', teacher: '鲍江宏', room: 'A1206', campus: '大学城校区', day: 6, startPeriod: 3, endPeriod: 4, weeks: '2-4', color: 'rose', note: '学分 3.0 · 仅第 2-4 周' },
 ];
+
+// 旧版（依据课表截图）示例课表的指纹，用于判断本地数据是否「仍是未改动过的旧示例课表」
+const LEGACY_SEED_KEYS = [
+  '复变函数和积分变换|1|1|2|1-18',
+  '理论力学I|1|3|4|1-18',
+  '网球III|1|5|6|2-18双',
+  '毛泽东思想和中国特色社会主义理论体系概论|2|5|6|1-18',
+  '马克思主义基本原理|2|7|8|1-18',
+  '电路II|3|1|2|1-18',
+  '复变函数和积分变换|3|3|4|2-18双',
+  '理论力学I|3|5|8|1-18',
+  '毛泽东思想和中国特色社会主义理论体系概论|4|1|2|1-18',
+  '马克思主义理论与实践|4|5|6|1-18',
+  '智能配送管理|4|9|10|1-18',
+  '电路II|5|5|8|1-18',
+].sort();
+
+const courseFingerprint = (c) =>
+  `${c.name}|${c.day}|${c.startPeriod}|${c.endPeriod}|${c.weeks}`;
 
 export function clone(v) {
   return JSON.parse(JSON.stringify(v));
@@ -196,8 +240,8 @@ function seedTasks() {
     }),
     normalizeTask({
       id: 't-seed-2',
-      title: '理论力学I · 第三章大作业',
-      course: '理论力学I',
+      title: '理论力学Ⅰ · 第三章大作业',
+      course: '理论力学Ⅰ',
       description: '整理受力分析过程并完成计算报告。',
       dueAt: at(5),
       priority: 'medium',
@@ -236,10 +280,11 @@ export function makeSeedState() {
   return {
     settings: {
       semesterStart: `${year}-08-31`,
-      totalWeeks: 18,
+      totalWeeks: SEED_TOTAL_WEEKS,
       campus: '大学城校区',
       periods: clone(DEFAULT_PERIODS),
       reminders: true,
+      seedRevision: SEED_REVISION,
       adapterConfig: {
         jw: { endpoint: '', token: '' },
         vip: { endpoint: '', token: '' },
@@ -258,24 +303,42 @@ export function normalizeState(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const seed = makeSeedState();
   const s = src.settings && typeof src.settings === 'object' ? src.settings : {};
-  const periods =
+  let periods =
     Array.isArray(s.periods) && s.periods.length
       ? s.periods.map((p) => ({ start: String(p?.start || '08:00'), end: String(p?.end || '08:45') }))
       : clone(DEFAULT_PERIODS);
+  let totalWeeks = clampInt(s.totalWeeks, 1, 60, SEED_TOTAL_WEEKS);
+  let courses = Array.isArray(src.courses) ? src.courses.map(normalizeCourse) : seed.courses;
   const notes = {};
   if (src.notes && typeof src.notes === 'object') {
     for (const [k, v] of Object.entries(src.notes)) notes[k] = normalizeNote(v);
   }
+  const revision = clampInt(s.seedRevision, 0, 999, 0);
+  if (revision < SEED_REVISION) {
+    // 老版本默认节次只有 10 节：补上第 11、12 节，供实验课连堂使用
+    if (
+      periods.length < DEFAULT_PERIODS.length &&
+      periods.every((p, i) => p.start === DEFAULT_PERIODS[i].start && p.end === DEFAULT_PERIODS[i].end)
+    ) {
+      periods = clone(DEFAULT_PERIODS);
+    }
+    // 本地课表仍是旧版示例课表（未改动过）时，换成官方课表 PDF 整理的完整课表
+    if (courses.map(courseFingerprint).sort().join(';') === LEGACY_SEED_KEYS.join(';')) {
+      courses = seed.courses;
+    }
+    if (totalWeeks < SEED_TOTAL_WEEKS) totalWeeks = SEED_TOTAL_WEEKS;
+  }
   return {
     settings: {
       semesterStart: /^\d{4}-\d{2}-\d{2}$/.test(String(s.semesterStart || '')) ? s.semesterStart : seed.settings.semesterStart,
-      totalWeeks: clampInt(s.totalWeeks, 1, 60, 18),
+      totalWeeks,
       campus: String(s.campus ?? seed.settings.campus),
       periods,
       reminders: s.reminders !== false,
+      seedRevision: SEED_REVISION,
       adapterConfig: { ...seed.settings.adapterConfig, ...(s.adapterConfig && typeof s.adapterConfig === 'object' ? s.adapterConfig : {}) },
     },
-    courses: Array.isArray(src.courses) ? src.courses.map(normalizeCourse) : seed.courses,
+    courses,
     tasks: Array.isArray(src.tasks) ? src.tasks.map(normalizeTask) : seed.tasks,
     notes,
     projects: Array.isArray(src.projects) ? src.projects.map(normalizeProject) : seed.projects,
