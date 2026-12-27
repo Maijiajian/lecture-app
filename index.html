@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>学习驾驶舱 · 智能课表与作业管理</title>
+  <meta name="description" content="学习驾驶舱：智能课表、单双周识别、作业任务管理、每日记事本、比赛科研项目、校园平台入口与学习统计，纯前端本地存储。">
+  <meta name="theme-color" content="#070d1c">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="侧边导航">
+      <a class="brand" href="#/dashboard">
+        <span class="brand-logo">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 10L12 5 2 10l10 5 10-5z"/>
+            <path d="M6 12v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/>
+          </svg>
+        </span>
+        <span class="brand-text"><strong>学习驾驶舱</strong><small>Study Cockpit</small></span>
+      </a>
+      <nav class="nav" id="sidebar-nav"></nav>
+      <div class="sidebar-foot">
+        <span class="pill pill-muted">v<span id="app-version">1.0.0</span> · 数据本地存储</span>
+        <small>纯静态站点 · 可部署 GitHub Pages</small>
+      </div>
+    </aside>
+
+    <div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+    <div class="main-wrap">
+      <header class="topbar">
+        <button class="icon-btn only-mobile" id="menu-btn" aria-label="打开导航">
+          <svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12h18M3 6h18M3 18h18"/>
+          </svg>
+        </button>
+        <div class="topbar-title">
+          <h1 id="page-title">学习驾驶舱</h1>
+          <p id="page-subtitle">今日概览</p>
+        </div>
+        <div class="topbar-right">
+          <button class="week-chip" id="week-chip" title="查看智能课表"></button>
+          <button class="btn btn-primary btn-sm" id="quick-add"><span class="qa-plus">+</span> <span class="qa-text">新建任务</span></button>
+        </div>
+      </header>
+      <main id="view" class="view" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <nav class="bottom-nav" id="bottom-nav" aria-label="底部导航"></nav>
+
+  <div id="modal-root"></div>
+  <div id="toast-root" aria-live="polite"></div>
+
+  <noscript>
+    <div class="noscript">请启用 JavaScript 以使用「学习驾驶舱」。</div>
+  </noscript>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

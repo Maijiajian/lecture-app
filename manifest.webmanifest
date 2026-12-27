@@ -1,0 +1,19 @@
+{
+  "name": "学习驾驶舱 · 智能课表与作业管理",
+  "short_name": "学习驾驶舱",
+  "description": "智能课表、单双周识别、作业任务管理、每日记事本与校园平台入口",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070d1c",
+  "theme_color": "#0b1630",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
