@@ -47,8 +47,8 @@ export const DEFAULT_PLATFORMS = [
     name: '课程管理系统',
     category: '课程',
     color: 'amber',
-    url: '',
-    description: '课程资料、作业与通知。请编辑并填写本校课程平台地址。',
+    url: 'https://ecourse.scut.edu.cn/web/gt/1/index.html?id=11048',
+    description: 'SCUT 课程管理系统（ecourse）：课程资料、作业与通知。当前地址为课程页面，可在「校园系统」中编辑为平台首页或其他课程页。',
   },
 ];
 
