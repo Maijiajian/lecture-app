@@ -45,13 +45,13 @@ npm test
 
 ## 部署到 GitHub Pages
 
-仓库已包含 [`.github/workflows/pages.yml`](./.github/workflows/pages.yml)，推送到 `main` 分支后自动部署：
+站点已部署在 GitHub Pages（`main` 分支根目录，**Deploy from a branch**）：
 
-1. 把代码推送到 `https://github.com/Maijiajian/lecture-app` 的 `main` 分支
-2. 打开仓库 **Settings → Pages**，将 **Build and deployment → Source** 设为 **GitHub Actions**
-3. 等待 Actions 中的 “Deploy to GitHub Pages” 完成，访问 <https://maijiajian.github.io/lecture-app/>
+- 线上地址：<https://maijiajian.github.io/lecture-app/>
+- 每次推送到 `main` 分支后 GitHub 会自动重新发布（根目录已包含 `.nojekyll`，无需构建步骤）
+- 如需重新配置：仓库 **Settings → Pages → Build and deployment**，Source 选 **Deploy from a branch**，分支 `main`，目录 `/ (root)`
 
-不使用 Actions 也可以：在 Pages 设置中选择 **Deploy from a branch → main / (root)**，仓库根目录已包含 `.nojekyll`，无需构建。
+> 如果以后想改用 GitHub Actions 部署：添加基于 `actions/configure-pages`、`actions/upload-pages-artifact`、`actions/deploy-pages` 的工作流，并把 Pages Source 切换为 **GitHub Actions** 即可。
 
 ## 目录结构
 
@@ -67,7 +67,6 @@ js/icons.js                内联 SVG 图标
 js/course-colors.js        课程配色
 js/pages/*.js              8 个页面：dashboard / schedule / tasks / notebook / projects / campus / stats / settings
 tests/schedule-logic.test.mjs  周次、单双周、统计逻辑测试
-.github/workflows/pages.yml    GitHub Pages 自动部署
 ```
 
 ## 平台接口扩展（预留模块）
