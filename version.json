@@ -1,0 +1,15 @@
+{
+  "version": "1.3.0",
+  "versionCode": 13000,
+  "publishedAt": "2026-12-28T08:40:39.530Z",
+  "notes": "新增内容\r\n- 新增「上课回放」：课堂录像回放中心（WebVPN）入口，学习驾驶舱首页、校园系统、侧边栏都可以直接打开\r\n- APK 内的学校平台（上课回放 / 教务 / 课程管理 / 维普）改为在应用内的网页窗口打开，登录状态会保留，右上角可以刷新或用浏览器打开\r\n\r\n更新机制修复\r\n- 自动更新改为 4 个更新源同时查询（GitHub Pages 清单 / GitHub Releases API / raw / jsDelivr），任意一个能连通就能发现新版本\r\n- APK 下载改为 3 个下载源自动切换：GitHub Release 附件 → GitHub Pages 镜像 → raw / jsDelivr 镜像\r\n- 启动时、切回应用时都会自动检查更新；发现新版本默认自动下载并直接拉起系统安装界面（可在「设置 → 应用与更新」关闭自动下载）\r\n- 新增更新进度面板：下载百分比、切换下载源、下载失败原因都有明确提示（之前是静默失败）",
+  "apkName": "study-cockpit-v1.3.0.apk",
+  "apkSize": 3460612,
+  "htmlUrl": "https://github.com/Maijiajian/lecture-app/releases/tag/v1.3.0",
+  "apkUrls": [
+    "https://github.com/Maijiajian/lecture-app/releases/download/v1.3.0/study-cockpit-v1.3.0.apk",
+    "https://maijiajian.github.io/lecture-app/download/study-cockpit.apk",
+    "https://raw.githubusercontent.com/Maijiajian/lecture-app/main/download/study-cockpit.apk",
+    "https://cdn.jsdelivr.net/gh/Maijiajian/lecture-app@main/download/study-cockpit.apk"
+  ]
+}

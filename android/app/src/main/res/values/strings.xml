@@ -2,4 +2,7 @@
 <resources>
     <string name="app_name">学习驾驶舱</string>
     <string name="file_chooser_title">选择文件</string>
+    <string name="web_back">返回</string>
+    <string name="web_refresh">刷新</string>
+    <string name="web_open_browser">用浏览器打开</string>
 </resources>

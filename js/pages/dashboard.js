@@ -207,6 +207,7 @@ export function render(root, ctx) {
         <div class="hero-actions">
           <button class="btn btn-primary btn-sm" data-action="new-task">${icon('plus', 14)} 新建任务</button>
           <button class="btn btn-sm" data-action="open-note">${icon('notebook', 14)} 写今日记事</button>
+          <a class="btn btn-sm" href="#/replay" title="上课回放">${icon('video', 14)} 上课回放</a>
         </div>
       </div>
     </section>

@@ -127,3 +127,15 @@ test('多学期：多个学期互不影响，切换当前学期只改绑定的�
   raw.activeSemesterId = 'not-exist';
   assert.equal(normalizeState(raw).activeSemesterId, normalizeState(raw).semesters[0].id);
 });
+
+test('平台入口：升级时补上新增的「上课回放」，已是最新版本时不再加回来', () => {
+  const migrated = normalizeState(legacyState());
+  const replay = migrated.platforms.find((p) => p.id === 'p-replay');
+  assert.ok(replay, '老数据升级后应补上上课回放入口');
+  assert.ok(replay.url.includes('video-jw-443.webvpn.scut.edu.cn/mobile'));
+  assert.equal(replay.name, '上课回放');
+
+  const seed = makeSeedState();
+  const removed = { ...seed, platforms: seed.platforms.filter((p) => p.id !== 'p-replay'), platformsRevision: 2 };
+  assert.equal(normalizeState(removed).platforms.some((p) => p.id === 'p-replay'), false);
+});

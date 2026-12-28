@@ -11,6 +11,7 @@ import * as tasks from './pages/tasks.js';
 import * as notebook from './pages/notebook.js';
 import * as projects from './pages/projects.js';
 import * as campus from './pages/campus.js';
+import * as replay from './pages/replay.js';
 import * as stats from './pages/stats.js';
 import * as settings from './pages/settings.js';
 
@@ -22,6 +23,7 @@ const ROUTES = [
   { id: 'notebook', title: '每日记事本', short: '记事', subtitle: '记录与复盘', icon: 'notebook', render: notebook.render },
   { id: 'projects', title: '项目管理', short: '项目', subtitle: '比赛与科研', icon: 'rocket', render: projects.render },
   { id: 'campus', title: '校园系统', short: '校园', subtitle: 'WebVPN 入口', icon: 'globe', render: campus.render },
+  { id: 'replay', title: '上课回放', short: '回放', subtitle: '课程录像 · WebVPN', icon: 'video', render: replay.render, sideOnly: true },
   { id: 'stats', title: '学习统计', short: '统计', subtitle: '学习进度', icon: 'chart', render: stats.render },
   { id: 'settings', title: '系统设置', short: '设置', subtitle: '接口与配置', icon: 'settings', render: settings.render },
 ];
@@ -151,13 +153,14 @@ function navHtml() {
 }
 
 function bottomNavHtml() {
-  return ROUTES.map(
-    (r) => `<a class="bn-item" href="#/${r.id}" data-route="${r.id}">
+  return ROUTES.filter((r) => !r.sideOnly)
+    .map(
+      (r) => `<a class="bn-item" href="#/${r.id}" data-route="${r.id}">
       <span class="bn-ico">${icon(r.icon, 19)}</span>
       <span class="bn-label">${r.short}</span>
       ${r.id === 'tasks' ? '<span class="nav-badge bn-badge" data-badge="tasks"></span>' : ''}
     </a>`
-  ).join('');
+    ).join('');
 }
 
 function init() {
@@ -207,10 +210,13 @@ function init() {
   renderRoute();
   setTimeout(checkReminders, 1200);
   setInterval(checkReminders, 60000);
-  // APK 内启动时静默检查一次新版本（网页版始终最新，无需检查）
-  setTimeout(() => {
-    autoCheckForUpdate();
-  }, 3000);
+  // APK 内自动检查更新：启动时 + 每次切回应用时（网页版始终最新，不需要检查）
+  setTimeout(() => autoCheckForUpdate(), 2500);
+  window.onAppResume = () => autoCheckForUpdate();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) autoCheckForUpdate();
+  });
+  setInterval(() => autoCheckForUpdate(), 15 * 60 * 1000);
 }
 
 if (document.readyState === 'loading') {

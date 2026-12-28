@@ -14,9 +14,10 @@
 | 作业与任务 | 手动创建任务（截止时间、优先级、进度、附件、提交入口、备注）、状态 / 优先级 / 搜索筛选、逾期高亮、完成后自动关联到当日记事本、平台同步预留按钮 |
 | 每日记事本 | 日历 + 日志结合；今日完成 / 学习（收获）/ 问题 / 明天计划 / 项目进度 / 随手记录六个板块，输入即自动保存；计划行可一键转为待办（次日 23:59 截止）；支持导出 Markdown（当日、本周学习总结、全部记事）与复制 |
 | 项目管理 | 比赛与科研项目卡片、里程碑拆解、进度自动计算、截止倒计时 |
-| 校园系统 | WebVPN、教务管理系统、维普、课程管理系统（ecourse）入口管理，可增删改、复制链接；自动同步能力状态 |
+| 校园系统 | WebVPN、教务管理系统、维普、课程管理系统（ecourse）、**上课回放**入口管理，可增删改、复制链接；自动同步能力状态 |
+| 上课回放 | 课堂录像回放中心（WebVPN）入口：一键打开 / 复制链接、其它学习入口（课程管理、教务、WebVPN）、使用提示 |
 | 学习统计 | 任务完成率圆环、近 7 天完成任务、本周每日课时、近 28 天记事活跃度、项目进度；一键导出「学习收获总结」Markdown |
-| 系统设置 | 开学日期 / 总周数 / 校区、12 节课时间可自定义、适配器接口配置、截止提醒、**应用与更新**（检查更新 / 下载新版本 APK）、数据导入导出 / 恢复示例 / 清空 |
+| 系统设置 | 开学日期 / 总周数 / 校区、12 节课时间可自定义、适配器接口配置、截止提醒、**应用与更新**（检查更新 / 自动下载更新开关 / 备用下载源）、数据导入导出 / 恢复示例 / 清空 |
 
 其他特性：
 
@@ -121,22 +122,31 @@ PDF 全程在浏览器本地解析（内置极简 PDF 解析器：`js/pdf-timeta
 | 环节 | 说明 |
 | --- | --- |
 | 版本来源 | `js/app-version.js`（网页与 APK 共用）与 `android/app/build.gradle` 中的 `appVersion` / `appVersionCode`，两处必须一致（`npm test` 会校验） |
-| 推送通道 | GitHub Releases：最新 Release 的 `tag_name` 就是版本号，APK 作为 Release 附件上传 |
-| 启动检查 | APK 启动 3 秒后静默请求 `api.github.com/repos/Maijiajian/lecture-app/releases/latest`，发现更新弹窗提示，同一版本一天内只提示一次 |
-| 手动检查 | 「系统设置 → 应用与更新 → 检查更新」，显示最新版本、更新说明与安装包大小 |
-| 下载安装 | 点「立即更新」后由 App 内下载（带进度），完成后通过 FileProvider 拉起系统安装界面；首次需在系统里允许本应用「安装未知应用」 |
+| 推送通道 | GitHub Releases（`tag_name` 即版本号，APK 作为附件）**+** 仓库根目录 `version.json` 清单（由 `scripts/prepare-release.mjs` 生成） |
+| 更新源（4 个并发） | GitHub Pages `version.json`、GitHub Releases API、`raw.githubusercontent.com` 的 `version.json`、jsDelivr 镜像；取各源里版本号最高的结果，任意一个通就能收到更新（这是国内网络下自动更新的关键） |
+| 下载源（3 个自动切换） | GitHub Release 附件 → GitHub Pages 上的 `download/study-cockpit.apk` → raw / jsDelivr 镜像；原生层逐个重试，全部失败才报错 |
+| 启动检查 | APK 启动约 2.5 秒后自动检查；每次切回应用（`onResume`）、以及前台每 15 分钟再查一次（同一版本 30 分钟内不重复弹） |
+| 自动更新 | 发现新版本默认自动下载并直接拉起系统安装界面；可在「系统设置 → 应用与更新」关掉「自动下载更新」，关掉后改为弹窗询问 |
+| 进度与报错 | 底部更新面板显示下载进度、切换下载源、失败原因；设置页的「检查更新」会列出每个更新源的具体错误 |
+| 手动检查 | 「系统设置 → 应用与更新 → 检查更新」，显示当前版本、最新版本、来源、更新说明、安装包大小与备用下载源 |
 | 网页版 | 打开即是新版本；设置页的「检查更新」会给出 APK 下载链接 |
 
 ### 发新版步骤
 
 ```powershell
-# 1. 改版本号（两处）：js/app-version.js 与 android/app/build.gradle
+# 1. 改版本号（两处）：js/app-version.js 与 android/app/build.gradle，并更新 release-notes.md
 # 2. 构建 APK（需要 JDK 17 + Android SDK + Gradle 8.7+）
 $env:JAVA_HOME   = 'C:\path\to\jdk-17'
 $env:ANDROID_HOME = 'C:\path\to\android-sdk'
 .\scripts\build-apk.ps1            # 产物：dist\study-cockpit-v<版本>.apk
-# 3. 新建 GitHub Release（tag 用 v<版本>），把 APK 作为附件上传
+# 3. 生成 version.json + 备用下载镜像 download/study-cockpit.apk，并跑测试
+node scripts\prepare-release.mjs
+npm test
+# 4. 提交并推送（version.json + download/study-cockpit.apk 必须一起推，Pages 才会提供清单与镜像）
+# 5. 新建 GitHub Release（tag 用 v<版本>），把 APK 作为附件上传
 ```
+
+> 为什么要有 `version.json` 和 `download/study-cockpit.apk`：国内网络访问 `api.github.com` / `github.com/releases/download` 经常超时，只靠 GitHub 单一通道会「检查更新没反应」。仓库里的这两份文件由 GitHub Pages 和 raw / jsDelivr 提供，等于多了三条更新与下载通路。
 
 > 构建说明：Android Gradle 插件不接受含中文的工程路径，所以 `scripts/build-apk.ps1` 会把 `android/` 工程和网站文件复制到纯英文的临时目录（默认 `%LOCALAPPDATA%\StudyCockpitBuild`）再构建，构建产物再拷回 `dist/`。
 >
@@ -160,8 +170,9 @@ logo.png                   应用 Logo（网页 / APK 图标来源）
 manifest.webmanifest       PWA 清单（图标指向 icons/）
 css/styles.css             科技蓝主题与响应式样式
 js/app.js                  Hash 路由、导航、提醒检查、对外扩展接口
-js/app-version.js          版本号与更新仓库（网页与 APK 共用，有单元测试校验一致性）
-js/updater.js              GitHub Releases 检查更新 / 下载安装（有单元测试）
+js/app-version.js          版本号、更新仓库与备用下载镜像（网页与 APK 共用，有单元测试校验一致性）
+js/updater.js              多源检查更新 / 多镜像下载安装 / 更新进度面板（有单元测试）
+js/school-links.js         学校常用入口（上课回放、WebVPN、教务、课程管理）
 js/schedule-logic.js       纯函数：周次 / 单双周 / 节次 / 日期计算（有单元测试）
 js/store.js                localStorage 状态、种子数据、CRUD、导入导出
 js/notebook-export.js      记事本 / 学习收获总结导出为 Markdown（有单元测试）
@@ -169,19 +180,25 @@ js/pdf-timetable.js        课表 PDF 解析：内置极简 PDF 读取 + 课表�
 js/semester-logic.js       学期 / 教学周表 / 节假日调休 / 按日期取课（有单元测试）
 js/jw-import.js            导入弹窗与编排：PDF 文件、书签小助手、JSON / HTML / 文本解析（有单元测试）
 js/adapters.js             平台同步适配器注册表（预留扩展模块）
-js/utils.js                弹窗、Toast、日期与截止时间格式化等
+js/utils.js                弹窗、Toast、站外链接打开、日期与截止时间格式化等
 js/icons.js                内联 SVG 图标
 js/course-colors.js        课程配色
-js/pages/*.js              8 个页面：dashboard / schedule / tasks / notebook / projects / campus / stats / settings
+js/pages/*.js              9 个页面：dashboard / schedule / semesters / tasks / notebook / projects / campus / replay / stats / settings
 tests/schedule-logic.test.mjs  周次、单双周、统计逻辑测试
 tests/notebook-export.test.mjs 记事本与学习收获导出测试
 tests/jw-import.test.mjs       教务课表解析与链接参数编解码测试
 tests/pdf-timetable.test.mjs   课表 PDF 解析测试（含合成 PDF 的端到端提取）
 tests/semester-logic.test.mjs  多学期 / 教学周 / 节假日调休 / 单次调课测试
-tests/store-seed.test.mjs      内置课表与升级迁移测试
-tests/updater.test.mjs         版本比较、Release 解析与版本号一致性测试
-android/                   Android 工程（WebView 外壳 + 应用内更新桥接）
+tests/store-seed.test.mjs      内置课表、平台入口与升级迁移测试
+tests/updater.test.mjs         版本比较、更新清单解析、下载源去重与版本号一致性测试
+version.json               最新版本清单（更新源之一，由 scripts/prepare-release.mjs 生成）
+download/study-cockpit.apk 最新版 APK 镜像（Release 之外的备用下载源，随版本更新）
+release-notes.md           当前版本的更新说明（写进 version.json）
+android/                   Android 工程（WebView 外壳 + 应用内网页窗口 + 更新桥接）
+android/.../MainActivity.java     主界面、JS 桥（AndroidApp：版本、下载安装、应用内打开）
+android/.../WebPageActivity.java  应用内网页窗口（上课回放 / 教务 / 课程管理）
 scripts/build-apk.ps1      构建 APK 的脚本（处理中文路径、同步网站资源）
+scripts/prepare-release.mjs 生成 version.json 与备用下载镜像
 ```
 
 ## 平台接口扩展（预留模块）

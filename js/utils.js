@@ -246,3 +246,19 @@ export function hostOf(url) {
     return '';
   }
 }
+
+// 打开站外链接：APK 内优先用应用内网页打开（登录状态可以保留），网页版直接新标签页打开
+export function openLink(url, title = '', { browser = false } = {}) {
+  const target = String(url || '').trim();
+  if (!target) return;
+  const bridge = typeof window !== 'undefined' && window.AndroidApp ? window.AndroidApp : null;
+  if (bridge && typeof bridge.openInApp === 'function' && !browser) {
+    bridge.openInApp(target, String(title || ''));
+    return;
+  }
+  if (bridge && typeof bridge.openExternal === 'function') {
+    bridge.openExternal(target);
+    return;
+  }
+  window.open(target, '_blank', 'noopener');
+}

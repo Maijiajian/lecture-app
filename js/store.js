@@ -2,6 +2,7 @@ import { addDays, fmtYMD, pad2 } from './schedule-logic.js';
 import { uid, toast } from './utils.js';
 import { APP_VERSION } from './app-version.js';
 import { inferTermFromDate, normalizeExceptions, semesterEndDate, semesterTitle } from './semester-logic.js';
+import { REPLAY_URL } from './school-links.js';
 
 export const STORAGE_KEY = 'study-cockpit-v2';
 export const LEGACY_STORAGE_KEY = 'study-cockpit-v1';
@@ -60,7 +61,28 @@ export const DEFAULT_PLATFORMS = [
     url: 'https://ecourse.scut.edu.cn/web/gt/1/index.html?id=11048',
     description: 'SCUT 课程管理系统（ecourse）：课程资料、作业与通知。当前地址为课程页面，可在「校园系统」中编辑为平台首页或其他课程页。',
   },
+  {
+    id: 'p-replay',
+    name: '上课回放',
+    category: '课程',
+    color: 'rose',
+    url: REPLAY_URL,
+    description: '课堂录像回放中心（WebVPN）：按课程查看每节课的录制视频，缺课或没听懂可以回看。',
+  },
 ];
+
+// 平台入口的默认集合版本：升级后把新增的默认入口补进老数据里，不覆盖用户自己的修改
+export const PLATFORMS_REVISION = 2;
+
+export function mergeDefaultPlatforms(list, revision) {
+  const items = Array.isArray(list) ? list.slice() : [];
+  if (Number(revision) >= PLATFORMS_REVISION) return items;
+  const have = new Set(items.map((p) => p.id));
+  for (const d of DEFAULT_PLATFORMS) {
+    if (!have.has(d.id)) items.push(clone(d));
+  }
+  return items;
+}
 
 // 依据教务官方课表 PDF（麦家健 2026-2027 学年第 1 学期，打印日期 2026-12-27）整理的完整课表：
 // 24 个上课时段，同名课程统一配色；单双周、单次周（如「仅第 13 周」）均已标注
@@ -310,6 +332,7 @@ export function makeSeedState() {
     activeSemesterId: semester.id,
     semesters: [semester],
     platforms: clone(DEFAULT_PLATFORMS),
+    platformsRevision: PLATFORMS_REVISION,
   };
 }
 
@@ -415,7 +438,11 @@ function migrateLegacyState(legacy, seed) {
     version: SCHEMA_VERSION,
     activeSemesterId: semester.id,
     semesters: [semester],
-    platforms: Array.isArray(legacy.platforms) ? legacy.platforms.map(normalizePlatform) : clone(DEFAULT_PLATFORMS),
+    platforms: mergeDefaultPlatforms(
+      Array.isArray(legacy.platforms) ? legacy.platforms.map(normalizePlatform) : clone(DEFAULT_PLATFORMS),
+      legacy.platformsRevision
+    ),
+    platformsRevision: PLATFORMS_REVISION,
   };
 }
 
@@ -429,11 +456,16 @@ export function normalizeState(raw) {
   }
   const semesters = src.semesters.map(normalizeSemester);
   const activeSemesterId = semesters.some((s) => s.id === src.activeSemesterId) ? src.activeSemesterId : semesters[0].id;
+  const platforms = mergeDefaultPlatforms(
+    Array.isArray(src.platforms) ? src.platforms.map(normalizePlatform) : seed.platforms,
+    Array.isArray(src.platforms) ? src.platformsRevision : PLATFORMS_REVISION
+  );
   return {
     version: SCHEMA_VERSION,
     activeSemesterId,
     semesters,
-    platforms: Array.isArray(src.platforms) ? src.platforms.map(normalizePlatform) : seed.platforms,
+    platforms,
+    platformsRevision: PLATFORMS_REVISION,
   };
 }
 
@@ -485,6 +517,7 @@ function serialize(src = state) {
     activeSemesterId: src.activeSemesterId,
     semesters: src.semesters,
     platforms: src.platforms,
+    platformsRevision: PLATFORMS_REVISION,
   };
 }
 

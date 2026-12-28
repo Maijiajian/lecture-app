@@ -8,6 +8,8 @@ android/app/build/
 android/local.properties
 android/app/src/main/assets/public/
 dist/
+# 注意：download/study-cockpit.apk 是最新版 APK 的备用下载镜像（GitHub Pages 直接提供），
+# 它需要提交进仓库，不要加进忽略列表。
 
 # 发布签名密钥（本地保管，不要提交）
 *.jks

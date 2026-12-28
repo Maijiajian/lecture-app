@@ -23,6 +23,7 @@ import android.widget.Toast;
 import androidx.core.content.FileProvider;
 import androidx.webkit.WebViewAssetLoader;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedInputStream;
@@ -32,6 +33,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -45,6 +48,8 @@ public class MainActivity extends Activity {
     private static final String START_URL = "https://" + APP_HOST + "/assets/public/index.html";
     private static final int REQUEST_FILE_CHOOSER = 1001;
     private static final int MAX_REDIRECTS = 6;
+    // JS 桥接版本：2 起 downloadAndInstall 支持传入多个下载地址
+    private static final int BRIDGE_VERSION = 2;
 
     private WebView webView;
     private WebViewAssetLoader assetLoader;
@@ -75,6 +80,8 @@ public class MainActivity extends Activity {
         settings.setBuiltInZoomControls(false);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        // target="_blank" 的链接也走 shouldOverrideUrlLoading，否则在 WebView 里点了没反应
+        settings.setSupportMultipleWindows(false);
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -87,7 +94,12 @@ public class MainActivity extends Activity {
                 Uri uri = request.getUrl();
                 String host = uri.getHost();
                 if (host != null && host.equals(APP_HOST)) return false;
-                // 站外链接（教务系统、GitHub 等）交给系统浏览器
+                // 学校平台（教务、课程管理、WebVPN、上课回放）在应用内页面打开；
+                // 其余站外链接（GitHub 等）交给系统浏览器
+                if (isCampusHost(host)) {
+                    openWebPage(uri.toString(), host);
+                    return true;
+                }
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, uri));
                 } catch (Exception ignored) {
@@ -124,6 +136,15 @@ public class MainActivity extends Activity {
         setContentView(root);
 
         webView.loadUrl(START_URL);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // 回到前台时让网页侧再检查一次更新（网页里有 30 分钟节流）
+        if (webView != null) {
+            webView.evaluateJavascript("window.onAppResume && window.onAppResume();", null);
+        }
     }
 
     @Override
@@ -172,6 +193,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public int getBridgeVersion() {
+            return BRIDGE_VERSION;
+        }
+
+        @JavascriptInterface
         public boolean isNative() {
             return true;
         }
@@ -189,29 +215,96 @@ public class MainActivity extends Activity {
             }
         }
 
-        /** 下载新版本 APK 并拉起系统安装界面 */
+        /** 在应用内的网页窗口里打开链接（上课回放、教务系统等需要登录的页面） */
         @JavascriptInterface
-        public void downloadAndInstall(final String url, final String fileName) {
-            if (url == null || url.isEmpty()) return;
+        public void openInApp(String url, String title) {
+            openWebPage(url, title);
+        }
+
+        /** 下载新版本 APK 并拉起系统安装界面；urls 可以是单个地址，也可以是 JSON 数组（依次重试） */
+        @JavascriptInterface
+        public void downloadAndInstall(final String urlList, final String fileName) {
+            final List<String> urls = parseUrlList(urlList);
+            if (urls.isEmpty()) return;
             String name = fileName == null || fileName.isEmpty() ? "study-cockpit-update.apk" : fileName.replaceAll("[^A-Za-z0-9._-]", "_");
             if (!name.toLowerCase(Locale.ROOT).endsWith(".apk")) name = name + ".apk";
             final String safeName = name;
             notifyUpdate("start", 0, "开始下载更新包…");
             new Thread(() -> {
-                try {
-                    File dir = new File(getExternalFilesDir(null), "apk");
-                    if (!dir.exists() && !dir.mkdirs()) throw new IllegalStateException("无法创建下载目录");
-                    File target = new File(dir, safeName);
-                    download(url, target);
-                    runOnUiThread(() -> {
-                        notifyUpdate("downloaded", 100, "下载完成，正在打开安装界面…");
-                        installApk(target);
-                    });
-                } catch (Exception e) {
-                    notifyUpdate("error", 0, "下载失败：" + e.getMessage());
+                File dir = new File(getExternalFilesDir(null), "apk");
+                if (!dir.exists() && !dir.mkdirs()) {
+                    notifyUpdate("error", 0, "无法创建下载目录");
+                    return;
                 }
+                File target = new File(dir, safeName);
+                String lastError = "";
+                for (int i = 0; i < urls.size(); i++) {
+                    String url = urls.get(i);
+                    if (i > 0) {
+                        notifyUpdate("retry", 0, "上一个下载源不可用（" + lastError + "），正在切换备用下载源…");
+                    }
+                    try {
+                        if (target.exists() && !target.delete()) {
+                            // 删除旧文件失败时直接覆盖写
+                        }
+                        download(url, target);
+                        runOnUiThread(() -> {
+                            notifyUpdate("downloaded", 100, "下载完成，正在打开安装界面…");
+                            installApk(target);
+                        });
+                        return;
+                    } catch (Exception e) {
+                        lastError = e.getMessage() == null ? e.toString() : e.getMessage();
+                    }
+                }
+                notifyUpdate("error", 0, "所有下载源都失败了（" + lastError + "）");
             }, "apk-download").start();
         }
+    }
+
+    /* ------------------------- 应用内网页窗口 ------------------------- */
+
+    private static boolean isCampusHost(String host) {
+        if (host == null) return false;
+        String h = host.toLowerCase(Locale.ROOT);
+        return h.endsWith("scut.edu.cn") || h.endsWith("cqvip.com");
+    }
+
+    private void openWebPage(String url, String title) {
+        if (url == null || url.trim().isEmpty()) return;
+        try {
+            Intent intent = new Intent(this, WebPageActivity.class);
+            intent.putExtra(WebPageActivity.EXTRA_URL, url.trim());
+            intent.putExtra(WebPageActivity.EXTRA_TITLE, title == null ? "" : title);
+            startActivity(intent);
+        } catch (Exception e) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    /** urlList 支持 "https://a.apk" 这样的单个地址，也支持 JSON 数组 ["https://a", "https://b"] */
+    private static List<String> parseUrlList(String urlList) {
+        List<String> urls = new ArrayList<>();
+        if (urlList == null) return urls;
+        String text = urlList.trim();
+        if (text.isEmpty()) return urls;
+        if (text.startsWith("[")) {
+            try {
+                JSONArray array = new JSONArray(text);
+                for (int i = 0; i < array.length(); i++) {
+                    String url = array.optString(i, "").trim();
+                    if (!url.isEmpty() && !urls.contains(url)) urls.add(url);
+                }
+                return urls;
+            } catch (Exception ignored) {
+                // 解析失败时按单地址处理
+            }
+        }
+        urls.add(text);
+        return urls;
     }
 
     private String versionName() {
