@@ -99,7 +99,7 @@ export function render(root, ctx) {
       </div>
       <div class="toolbar-actions">
         <label class="check-inline"><input type="checkbox" id="show-inactive" ${showInactive ? 'checked' : ''}> 显示非本周课程</label>
-        <button class="btn btn-sm btn-primary-soft" id="jw-import-btn" title="从教务系统导入课表并自动编排">${icon('upload', 15)} 教务导入</button>
+        <button class="btn btn-sm btn-primary-soft" id="jw-import-btn" title="导入课表 PDF，或从教务系统一键抓取并自动编排">${icon('upload', 15)} 导入课表</button>
         <button class="btn btn-primary btn-sm" id="add-course-btn">${icon('plus', 15)} 添加课程</button>
       </div>
     </div>

@@ -3,6 +3,7 @@ import { icon } from './icons.js';
 import { COURSE_COLOR_KEYS, courseColor } from './course-colors.js';
 import { state, importCourses } from './store.js';
 import { esc, openModal, toast, copyText } from './utils.js';
+import { parsePdfTimetableFile } from './pdf-timetable.js';
 import {
   parseWeekSpec,
   normalizeWeekSpec,
@@ -695,7 +696,17 @@ export function openJwImportModal({ initialItems = null, onDone = null } = {}) {
   bodyNode.className = 'jw-import';
   bodyNode.innerHTML = `
     <div class="jw-source-card">
-      <div class="card-head"><h3>${icon('bookmark', 16)} 方式一：书签小助手一键抓取（推荐）</h3><span class="pill pill-success">两步完成</span></div>
+      <div class="card-head"><h3>${icon('upload', 16)} 方式一：导入教务课表 PDF（推荐）</h3><span class="pill pill-success">最省事</span></div>
+      <p class="muted small">在教务系统把课表「打印 / 导出」为 PDF，在这里选择这个 PDF 文件即可：会自动识别星期、节次、周次（含单双周与单次周）、教室与教师，并排好课表。</p>
+      <div class="jw-bookmarklet-row">
+        <label class="btn btn-primary btn-sm jw-file-btn">${icon('upload', 14)} 选择课表 PDF 文件<input type="file" id="jw-pdf" accept=".pdf,application/pdf" hidden></label>
+        <span class="field-hint" id="jw-pdf-status"></span>
+      </div>
+      <p class="field-hint">PDF 全程在你自己的浏览器里解析，不会上传到任何服务器；支持正方教务课表打印版（包含「星期一 … 星期日」表头的横向课表）。</p>
+    </div>
+
+    <div class="jw-source-card">
+      <div class="card-head"><h3>${icon('bookmark', 16)} 方式二：书签小助手一键抓取（从教务页面直接读取）</h3><span class="pill pill-success">两步完成</span></div>
       <ol class="jw-steps">
         <li><strong>添加到书签栏</strong>：把下方按钮拖到浏览器书签栏；或点「复制书签代码」，在书签栏新建书签并把代码粘贴为网址。</li>
         <li><strong>在教务页运行</strong>：先在教务系统登录并打开「个人课表查询」页面，再点击书签「导入课表到学习驾驶舱」。</li>
@@ -710,7 +721,7 @@ export function openJwImportModal({ initialItems = null, onDone = null } = {}) {
     </div>
 
     <div class="jw-source-card">
-      <div class="card-head"><h3>${icon('upload', 16)} 方式二：粘贴或导入文件</h3></div>
+      <div class="card-head"><h3>${icon('copy', 16)} 方式三：粘贴或导入文件</h3></div>
       <p class="muted small">在教务课表页按 <kbd>Ctrl</kbd>+<kbd>A</kbd> → <kbd>Ctrl</kbd>+<kbd>C</kbd> 全选复制后粘贴到下方；也可以粘贴教务接口返回的 JSON（含 kbList）或选择保存的 .json / .html 文件。</p>
       <textarea id="jw-paste" rows="4" placeholder="粘贴教务课表页内容 / 含 kbList 的 JSON / 每行一条的课表文本…"></textarea>
       <div class="form-actions" style="margin-top: 10px">
@@ -776,8 +787,28 @@ export function openJwImportModal({ initialItems = null, onDone = null } = {}) {
     }
   };
 
+  const tryParsePdf = async (file, wrap) => {
+    const statusEl = wrap.querySelector('#jw-pdf-status');
+    if (statusEl) statusEl.textContent = '正在解析 PDF…';
+    try {
+      const buf = await file.arrayBuffer();
+      const raw = await parsePdfTimetableFile(buf);
+      parsed = parseJwPayload(raw, parseOptions());
+      renderPreview(wrap);
+      if (statusEl) statusEl.textContent = `已解析「${file.name}」：${parsed.items.length} 个上课时段`;
+      toast(`已从 PDF 读取 ${parsed.items.length} 个上课时段，请在下方确认导入`, 'success', 4200);
+      const preview = wrap.querySelector('#jw-preview');
+      if (preview && preview.scrollIntoView) preview.scrollIntoView({ block: 'nearest' });
+    } catch (err) {
+      parsed = null;
+      renderPreview(wrap);
+      if (statusEl) statusEl.textContent = '';
+      toast(err?.message || 'PDF 解析失败', 'error', 5200);
+    }
+  };
+
   openModal({
-    title: '从教务系统导入课表',
+    title: '导入课表（课表 PDF / 教务系统）',
     body: bodyNode,
     size: 'lg',
     footer: `<span class="grow"></span><button type="button" class="btn" data-modal-close>取消</button><button type="button" class="btn btn-primary" id="jw-confirm" disabled>${icon('check', 15)} 确认导入并编排课表</button>`,
@@ -794,6 +825,10 @@ export function openJwImportModal({ initialItems = null, onDone = null } = {}) {
         const file = e.target.files && e.target.files[0];
         e.target.value = '';
         if (!file) return;
+        if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') {
+          await tryParsePdf(file, wrap);
+          return;
+        }
         try {
           const text = await file.text();
           wrap.querySelector('#jw-paste').value = text.length > 200000 ? text.slice(0, 200000) : text;
@@ -801,6 +836,12 @@ export function openJwImportModal({ initialItems = null, onDone = null } = {}) {
         } catch {
           toast('读取文件失败', 'error');
         }
+      });
+      wrap.querySelector('#jw-pdf').addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (!file) return;
+        await tryParsePdf(file, wrap);
       });
       wrap.querySelector('#jw-confirm').addEventListener('click', () => {
         if (!parsed || !parsed.items.length) return;
