@@ -1,2 +1,14 @@
 # 本地教务课表 PDF（含学号等个人信息，不入库；整理后的课表数据已写入 js/store.js）
 *.pdf
+
+# Android 构建产物
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/public/
+dist/
+
+# 发布签名密钥（本地保管，不要提交）
+*.jks
+*.keystore

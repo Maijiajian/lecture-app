@@ -1,0 +1,79 @@
+plugins {
+    id 'com.android.application'
+}
+
+// 版本号与网页版 js/app-version.js 保持一致（tests/app-version.test.mjs 会校验）
+def appVersion = '1.1.0'
+def appVersionCode = 11000
+
+android {
+    namespace 'com.maijiajian.studycockpit'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.maijiajian.studycockpit'
+        minSdk 24
+        targetSdk 34
+        versionCode appVersionCode
+        versionName appVersion
+    }
+
+    signingConfigs {
+        release {
+            storeFile rootProject.file('keystore/studycockpit.jks')
+            storePassword 'studycockpit'
+            keyAlias 'studycockpit'
+            keyPassword 'studycockpit'
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
+        release {
+            minifyEnabled false
+            shrinkResources false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packagingOptions {
+        resources {
+            excludes += ['META-INF/*.kotlin_module']
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.webkit:webkit:1.11.0'
+}
+
+// 把网站文件（index.html / css / js / icons）打进 APK 的 assets/public，由 WebView 本地加载。
+// 网站根目录默认取 android/ 的上一级；如果在其他目录里构建，用 -PwebRoot=<路径> 指定。
+def webRootPath = project.findProperty('webRoot') ?: rootProject.projectDir.parentFile.absolutePath
+def webRoot = new File(webRootPath.toString())
+if (!new File(webRoot, 'index.html').exists()) {
+    throw new GradleException("找不到网站文件目录：${webRoot}（可用 -PwebRoot=<网站根目录> 指定）")
+}
+tasks.register('syncWebAssets', Sync) {
+    from(webRoot) {
+        include 'index.html', 'favicon.svg', 'favicon.png', 'manifest.webmanifest', 'logo.png'
+        include 'css/**', 'js/**', 'icons/**'
+        exclude 'js/**/*.map'
+    }
+    into 'src/main/assets/public'
+}
+
+tasks.configureEach { task ->
+    if (task.name == 'preBuild' || task.name.startsWith('merge') && task.name.endsWith('Assets')) {
+        task.dependsOn 'syncWebAssets'
+    }
+}

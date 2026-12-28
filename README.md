@@ -15,7 +15,7 @@
 | 项目管理 | 比赛与科研项目卡片、里程碑拆解、进度自动计算、截止倒计时 |
 | 校园系统 | WebVPN、教务管理系统、维普、课程管理系统（ecourse）入口管理，可增删改、复制链接；自动同步能力状态 |
 | 学习统计 | 任务完成率圆环、近 7 天完成任务、本周每日课时、近 28 天记事活跃度、项目进度；一键导出「学习收获总结」Markdown |
-| 系统设置 | 开学日期 / 总周数 / 校区、10 节课时间可自定义、适配器接口配置、截止提醒、数据导入导出 / 恢复示例 / 清空 |
+| 系统设置 | 开学日期 / 总周数 / 校区、12 节课时间可自定义、适配器接口配置、截止提醒、**应用与更新**（检查更新 / 下载新版本 APK）、数据导入导出 / 恢复示例 / 清空 |
 
 其他特性：
 
@@ -91,6 +91,40 @@ PDF 全程在浏览器本地解析（内置极简 PDF 解析器：`js/pdf-timeta
 
 对应解析逻辑在 `js/pdf-timetable.js`（PDF 解析）与 `js/jw-import.js`（JSON / HTML / 文本解析与编排），单元测试见 `tests/pdf-timetable.test.mjs` 与 `tests/jw-import.test.mjs`。
 
+## Android 应用（APK）与版本更新
+
+同一个网站同时打包成 Android 应用，**功能与网页版完全一致**（整站打包进 APK，离线也能用），并支持应用内检查更新。
+
+- 安装包下载：<https://github.com/Maijiajian/lecture-app/releases/latest>
+- 应用图标 / Logo：`logo.png`（网页图标由它生成到 `icons/`，Android 图标在 `android/app/src/main/res/mipmap-*/`）
+- 包名 `com.maijiajian.studycockpit`，最低 Android 7.0（API 24）
+
+### 更新机制（新版本推送）
+
+| 环节 | 说明 |
+| --- | --- |
+| 版本来源 | `js/app-version.js`（网页与 APK 共用）与 `android/app/build.gradle` 中的 `appVersion` / `appVersionCode`，两处必须一致（`npm test` 会校验） |
+| 推送通道 | GitHub Releases：最新 Release 的 `tag_name` 就是版本号，APK 作为 Release 附件上传 |
+| 启动检查 | APK 启动 3 秒后静默请求 `api.github.com/repos/Maijiajian/lecture-app/releases/latest`，发现更新弹窗提示，同一版本一天内只提示一次 |
+| 手动检查 | 「系统设置 → 应用与更新 → 检查更新」，显示最新版本、更新说明与安装包大小 |
+| 下载安装 | 点「立即更新」后由 App 内下载（带进度），完成后通过 FileProvider 拉起系统安装界面；首次需在系统里允许本应用「安装未知应用」 |
+| 网页版 | 打开即是新版本；设置页的「检查更新」会给出 APK 下载链接 |
+
+### 发新版步骤
+
+```powershell
+# 1. 改版本号（两处）：js/app-version.js 与 android/app/build.gradle
+# 2. 构建 APK（需要 JDK 17 + Android SDK + Gradle 8.7+）
+$env:JAVA_HOME   = 'C:\path\to\jdk-17'
+$env:ANDROID_HOME = 'C:\path\to\android-sdk'
+.\scripts\build-apk.ps1            # 产物：dist\study-cockpit-v<版本>.apk
+# 3. 新建 GitHub Release（tag 用 v<版本>），把 APK 作为附件上传
+```
+
+> 构建说明：Android Gradle 插件不接受含中文的工程路径，所以 `scripts/build-apk.ps1` 会把 `android/` 工程和网站文件复制到纯英文的临时目录（默认 `%LOCALAPPDATA%\StudyCockpitBuild`）再构建，构建产物再拷回 `dist/`。
+>
+> 签名：`android/keystore/studycockpit.jks`（别名 / 口令均为 `studycockpit`）**不入库**，请自己妥善保管；后续版本必须用同一签名，否则已安装的设备无法覆盖升级（需要先卸载旧版）。
+
 ## 部署到 GitHub Pages
 
 站点已部署在 GitHub Pages（`main` 分支根目录，**Deploy from a branch**）：
@@ -105,8 +139,12 @@ PDF 全程在浏览器本地解析（内置极简 PDF 解析器：`js/pdf-timeta
 
 ```text
 index.html                 页面外壳（侧边栏、顶栏、底部导航、弹窗与提示容器）
+logo.png                   应用 Logo（网页 / APK 图标来源）
+manifest.webmanifest       PWA 清单（图标指向 icons/）
 css/styles.css             科技蓝主题与响应式样式
 js/app.js                  Hash 路由、导航、提醒检查、对外扩展接口
+js/app-version.js          版本号与更新仓库（网页与 APK 共用，有单元测试校验一致性）
+js/updater.js              GitHub Releases 检查更新 / 下载安装（有单元测试）
 js/schedule-logic.js       纯函数：周次 / 单双周 / 节次 / 日期计算（有单元测试）
 js/store.js                localStorage 状态、种子数据、CRUD、导入导出
 js/notebook-export.js      记事本 / 学习收获总结导出为 Markdown（有单元测试）
@@ -122,6 +160,9 @@ tests/notebook-export.test.mjs 记事本与学习收获导出测试
 tests/jw-import.test.mjs       教务课表解析与链接参数编解码测试
 tests/pdf-timetable.test.mjs   课表 PDF 解析测试（含合成 PDF 的端到端提取）
 tests/store-seed.test.mjs      内置课表与升级迁移测试
+tests/updater.test.mjs         版本比较、Release 解析与版本号一致性测试
+android/                   Android 工程（WebView 外壳 + 应用内更新桥接）
+scripts/build-apk.ps1      构建 APK 的脚本（处理中文路径、同步网站资源）
 ```
 
 ## 平台接口扩展（预留模块）

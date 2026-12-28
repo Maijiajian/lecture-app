@@ -1,8 +1,9 @@
 import { addDays, fmtYMD, pad2 } from './schedule-logic.js';
 import { uid, toast } from './utils.js';
+import { APP_VERSION } from './app-version.js';
 
 export const STORAGE_KEY = 'study-cockpit-v1';
-export const APP_VERSION = '1.0.0';
+export { APP_VERSION };
 
 export const DEFAULT_PERIODS = [
   { start: '08:50', end: '09:35' },

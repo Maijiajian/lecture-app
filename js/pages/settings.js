@@ -15,6 +15,8 @@ import {
 } from '../store.js';
 import { esc, confirmDialog, toast, downloadFile, copyText, fmtTimestamp } from '../utils.js';
 import { getAdapters, isAdapterConfigured, runAdapterSync } from '../adapters.js';
+import { UPDATE_REPO } from '../app-version.js';
+import { checkForUpdate, currentVersion, isNativeApp, openUpdateModal, startApkUpdate } from '../updater.js';
 import { buildAllNotesMarkdown, contentNoteDates } from '../notebook-export.js';
 import { getWeekInfo, clampWeek, getWeekDates, parityLabel, fmtMD, fmtYMD, parseYMD, getWeekday } from '../schedule-logic.js';
 
@@ -196,9 +198,20 @@ export function render(root, ctx) {
       </div>
     </section>
 
+    <section class="card settings-card" data-card="update">
+      <div class="card-head"><h3>${icon('sync', 16)} 应用与更新</h3><span class="pill pill-muted" id="update-current">v${esc(currentVersion())}</span></div>
+      <p class="muted small">${isNativeApp() ? 'APK 版支持应用内检查更新并直接下载安装新版本。' : '网页版始终是最新的；如果想让手机上有独立 App，可下载 APK 安装。'}新版本通过 GitHub Releases 推送（仓库 <code>${esc(UPDATE_REPO)}</code>），每次发版上传新的 APK 即可。</p>
+      <div class="data-actions">
+        <button type="button" class="btn btn-primary" id="update-check-btn">${icon('sync', 15)} 检查更新</button>
+        <a class="btn" id="update-release-link" href="https://github.com/${esc(UPDATE_REPO)}/releases/latest" target="_blank" rel="noopener">${icon('external', 15)} 查看发布页</a>
+      </div>
+      <p class="muted small" id="update-status">尚未检查</p>
+      <div id="update-result"></div>
+    </section>
+
     <section class="card settings-card about-card" data-card="about">
       <div class="card-head"><h3>${icon('info', 16)} 关于</h3></div>
-      <p class="muted small">学习驾驶舱 v${esc(APP_VERSION)} · 纯静态网站，可直接部署到 GitHub Pages；数据只保存在本机浏览器，不上传任何服务器。</p>
+      <p class="muted small">学习驾驶舱 v${esc(currentVersion())} · 纯静态网站，可直接部署到 GitHub Pages；数据只保存在本机浏览器，不上传任何服务器。</p>
       <p class="muted small">说明：学校平台（教务、维普、课程管理）需要各平台官方接口与授权才能自动同步。当前版本提供官方入口、手动任务管理与扩展适配器接口，不会保存校园账号密码，也不会替你自动提交作业。最后保存：${esc(fmtTimestamp(state.settings.lastSavedAt) || '—')}</p>
     </section>
   `;
@@ -378,6 +391,54 @@ export function render(root, ctx) {
       }
     } catch {
       toast('申请通知权限失败', 'error');
+    }
+  });
+
+  /* ------ 应用更新 ------ */
+  const updateBtn = page.querySelector('#update-check-btn');
+  const updateStatus = page.querySelector('#update-status');
+  const updateResult = page.querySelector('#update-result');
+  updateBtn.addEventListener('click', async () => {
+    updateBtn.disabled = true;
+    updateStatus.textContent = '正在检查 GitHub Releases…';
+    updateResult.innerHTML = '';
+    try {
+      const result = await checkForUpdate();
+      if (!result.updateAvailable) {
+        updateStatus.textContent = `已是最新版本（v${result.current}），无需更新。`;
+        toast('已是最新版本', 'success');
+        return;
+      }
+      updateStatus.textContent = `发现新版本 v${result.latest}（当前 v${result.current}）`;
+      const canInstall = isNativeApp() && result.release.apkUrl;
+      updateResult.innerHTML = `
+        <div class="update-inline">
+          <div>
+            <strong>v${esc(result.latest)}</strong>
+            <span class="muted small">${result.release.publishedAt ? ` · ${esc(result.release.publishedAt.slice(0, 10))}` : ''}${result.release.apkSize ? ` · ${(result.release.apkSize / 1024 / 1024).toFixed(2)} MB` : ''}</span>
+          </div>
+          <div class="form-actions">
+            ${
+              canInstall
+                ? `<button type="button" class="btn btn-primary btn-sm" id="update-install-inline">${icon('download', 14)} 下载并安装</button>`
+                : result.release.apkUrl
+                  ? `<a class="btn btn-primary btn-sm" href="${esc(result.release.apkUrl)}" target="_blank" rel="noopener">${icon('download', 14)} 下载 APK</a>`
+                  : ''
+            }
+            <button type="button" class="btn btn-sm" id="update-detail">更新说明</button>
+          </div>
+        </div>`;
+      const inline = updateResult.querySelector('#update-install-inline');
+      if (inline) {
+        inline.addEventListener('click', () => startApkUpdate(result.release.apkUrl, result.release.apkName));
+      }
+      updateResult.querySelector('#update-detail').addEventListener('click', () => openUpdateModal(result));
+      toast(`发现新版本 v${result.latest}`, 'info');
+    } catch (err) {
+      updateStatus.textContent = '';
+      updateResult.innerHTML = `<p class="text-danger small">${esc(err?.message || String(err))}：可以点「查看发布页」手动下载 APK。</p>`;
+    } finally {
+      updateBtn.disabled = false;
     }
   });
 

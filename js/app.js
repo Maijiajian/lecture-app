@@ -1,5 +1,6 @@
 import { icon } from './icons.js';
 import { state, save, subscribe, APP_VERSION } from './store.js';
+import { autoCheckForUpdate, currentVersion } from './updater.js';
 import { esc, toast, isOverdue, fmtDueText } from './utils.js';
 import { getWeekInfo, clampWeek, parityLabel, parseLocalDateTime, WEEKDAY_NAMES } from './schedule-logic.js';
 import { initBuiltinAdapters, registerAdapter, getAdapters } from './adapters.js';
@@ -164,7 +165,7 @@ function init() {
   if (sidebarNav) sidebarNav.innerHTML = navHtml();
   if (bottomNav) bottomNav.innerHTML = bottomNavHtml();
   const versionEl = document.getElementById('app-version');
-  if (versionEl) versionEl.textContent = APP_VERSION;
+  if (versionEl) versionEl.textContent = currentVersion();
 
   subscribe(() => {
     updateBadges();
@@ -204,6 +205,10 @@ function init() {
   renderRoute();
   setTimeout(checkReminders, 1200);
   setInterval(checkReminders, 60000);
+  // APK 内启动时静默检查一次新版本（网页版始终最新，无需检查）
+  setTimeout(() => {
+    autoCheckForUpdate();
+  }, 3000);
 }
 
 if (document.readyState === 'loading') {
