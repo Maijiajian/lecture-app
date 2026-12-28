@@ -8,11 +8,12 @@ import {
   getWeekInfo,
   clampWeek,
   getWeekDates,
-  getWeekCourseStats,
+  periodDurationMinutes,
   WEEKDAY_NAMES,
   fmtMD,
   parityLabel,
 } from '../schedule-logic.js';
+import { buildWeekGrid } from '../semester-logic.js';
 
 function statCard(ico, label, value, sub, tone = 'accent') {
   return `<div class="stat-card ${tone}">
@@ -41,6 +42,29 @@ function barChart(items, { todayKey = '' } = {}) {
   </div>`;
 }
 
+// 本周课时统计：按实际日期（含节假日 / 调休 / 单次调课）计算
+function buildWeekStats(week, weekDates) {
+  const settings = state.settings;
+  const grid = buildWeekGrid({
+    courses: state.courses,
+    week,
+    weekDates,
+    holidays: state.holidays,
+    includeInactive: false,
+    includeOutOfRange: false,
+  });
+  const byDay = grid.map((d) =>
+    d.courses.reduce((n, c) => n + Math.max(1, Number(c.endPeriod) - Number(c.startPeriod) + 1), 0)
+  );
+  const activeCourses = grid.flatMap((d) => d.courses);
+  const totalPeriods = byDay.reduce((a, b) => a + b, 0);
+  const totalMinutes = activeCourses.reduce(
+    (n, c) => n + periodDurationMinutes(settings.periods, c.startPeriod, c.endPeriod),
+    0
+  );
+  return { activeCourses, totalPeriods, totalMinutes, byDay };
+}
+
 export function render(root, ctx) {
   const settings = state.settings;
   const now = new Date();
@@ -50,7 +74,7 @@ export function render(root, ctx) {
   const weekDates = getWeekDates(settings.semesterStart, week);
   const weekStart = fmtYMD(weekDates[0]);
   const weekEnd = fmtYMD(weekDates[6]);
-  const weekStats = getWeekCourseStats(state.courses, week, settings.periods);
+  const weekStats = buildWeekStats(week, weekDates);
 
   const tasks = state.tasks;
   const total = tasks.length;

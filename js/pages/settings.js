@@ -16,6 +16,7 @@ import {
 import { esc, confirmDialog, toast, downloadFile, copyText, fmtTimestamp } from '../utils.js';
 import { getAdapters, isAdapterConfigured, runAdapterSync } from '../adapters.js';
 import { UPDATE_REPO } from '../app-version.js';
+import { semesterName } from '../store.js';
 import { checkForUpdate, currentVersion, isNativeApp, openUpdateModal, startApkUpdate } from '../updater.js';
 import { buildAllNotesMarkdown, contentNoteDates } from '../notebook-export.js';
 import { getWeekInfo, clampWeek, getWeekDates, parityLabel, fmtMD, fmtYMD, parseYMD, getWeekday } from '../schedule-logic.js';
@@ -73,7 +74,11 @@ export function render(root, ctx) {
 
   page.innerHTML = `
     <section class="card settings-card" data-card="semester">
-      <div class="card-head"><h3>${icon('calendar', 16)} 学期与课表</h3></div>
+      <div class="card-head">
+        <h3>${icon('calendar', 16)} 当前学期设置</h3>
+        <a class="link" href="#/semesters">${esc(semesterName())} · 学期管理 ${icon('chevronRight', 14)}</a>
+      </div>
+      <p class="muted small">这里修改的是当前学期（${esc(semesterName())}）的作息与教学周；新建 / 切换 / 归档其它学期，或设置节假日调休，请到「学期管理」。</p>
       <form id="semester-form" class="form-grid" autocomplete="off">
         <label class="field">
           <span>开学第一周 周一 <i>*</i></span>

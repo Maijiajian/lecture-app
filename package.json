@@ -1,6 +1,6 @@
 {
   "name": "study-cockpit",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "学习驾驶舱：智能课表、单双周识别、作业任务管理、每日记事本与校园平台入口（纯静态站点）",

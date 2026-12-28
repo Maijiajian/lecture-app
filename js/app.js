@@ -6,6 +6,7 @@ import { getWeekInfo, clampWeek, parityLabel, parseLocalDateTime, WEEKDAY_NAMES 
 import { initBuiltinAdapters, registerAdapter, getAdapters } from './adapters.js';
 import * as dashboard from './pages/dashboard.js';
 import * as schedule from './pages/schedule.js';
+import * as semesters from './pages/semesters.js';
 import * as tasks from './pages/tasks.js';
 import * as notebook from './pages/notebook.js';
 import * as projects from './pages/projects.js';
@@ -16,6 +17,7 @@ import * as settings from './pages/settings.js';
 const ROUTES = [
   { id: 'dashboard', title: '学习驾驶舱', short: '驾驶舱', subtitle: '今日概览', icon: 'dashboard', render: dashboard.render },
   { id: 'schedule', title: '智能课表', short: '课表', subtitle: '单双周识别', icon: 'calendar', render: schedule.render },
+  { id: 'semesters', title: '学期管理', short: '学期', subtitle: '多学期 · 教学周', icon: 'layers', render: semesters.render },
   { id: 'tasks', title: '作业与任务', short: '作业', subtitle: '手动 / 自动同步', icon: 'tasks', render: tasks.render },
   { id: 'notebook', title: '每日记事本', short: '记事', subtitle: '记录与复盘', icon: 'notebook', render: notebook.render },
   { id: 'projects', title: '项目管理', short: '项目', subtitle: '比赛与科研', icon: 'rocket', render: projects.render },

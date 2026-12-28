@@ -1,8 +1,11 @@
 import { addDays, fmtYMD, pad2 } from './schedule-logic.js';
 import { uid, toast } from './utils.js';
 import { APP_VERSION } from './app-version.js';
+import { inferTermFromDate, normalizeExceptions, semesterEndDate, semesterTitle } from './semester-logic.js';
 
-export const STORAGE_KEY = 'study-cockpit-v1';
+export const STORAGE_KEY = 'study-cockpit-v2';
+export const LEGACY_STORAGE_KEY = 'study-cockpit-v1';
+export const SCHEMA_VERSION = 2;
 export { APP_VERSION };
 
 export const DEFAULT_PERIODS = [
@@ -138,6 +141,7 @@ function normalizeCourse(c) {
     weeks: String(c?.weeks || '1-18'),
     color: String(c?.color || 'blue'),
     note: String(c?.note || ''),
+    exceptions: normalizeExceptions(c?.exceptions),
   };
 }
 
@@ -278,42 +282,104 @@ export function makeSeedState() {
   const today = new Date();
   // 示例学期：秋季学期从当年 8 月 31 日（周一）开始；若当前在 1-7 月则取上一年
   const year = today.getMonth() + 1 < 8 ? today.getFullYear() - 1 : today.getFullYear();
-  return {
-    settings: {
-      semesterStart: `${year}-08-31`,
-      totalWeeks: SEED_TOTAL_WEEKS,
-      campus: '大学城校区',
-      periods: clone(DEFAULT_PERIODS),
-      reminders: true,
-      seedRevision: SEED_REVISION,
-      adapterConfig: {
-        jw: { endpoint: '', token: '' },
-        vip: { endpoint: '', token: '' },
-        course: { endpoint: '', token: '' },
-      },
+  const semesterStart = `${year}-08-31`;
+  const meta = inferTermFromDate(semesterStart);
+  const semester = normalizeSemester({
+    id: 'sem-seed-1',
+    academicYear: meta.academicYear,
+    term: meta.term,
+    semesterStart,
+    totalWeeks: SEED_TOTAL_WEEKS,
+    campus: '大学城校区',
+    periods: clone(DEFAULT_PERIODS),
+    reminders: true,
+    seedRevision: SEED_REVISION,
+    adapterConfig: {
+      jw: { endpoint: '', token: '' },
+      vip: { endpoint: '', token: '' },
+      course: { endpoint: '', token: '' },
     },
-    courses: SEED_COURSES.map((c, i) => normalizeCourse({ ...c, campus: c.campus || '大学城校区', id: `c-seed-${i + 1}` })),
+    courses: SEED_COURSES.map((c, i) => ({ ...c, campus: c.campus || '大学城校区', id: `c-seed-${i + 1}` })),
     tasks: seedTasks(),
     notes: {},
     projects: seedProjects(),
+    holidays: [],
+  });
+  return {
+    version: SCHEMA_VERSION,
+    activeSemesterId: semester.id,
+    semesters: [semester],
     platforms: clone(DEFAULT_PLATFORMS),
   };
 }
 
-export function normalizeState(raw) {
+/* ---------- 学期：数据模型 ---------- */
+
+export function normalizeHoliday(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.date || '')) ? String(raw.date) : '';
+  if (!date) return null;
+  const type = raw.type === 'swap' ? 'swap' : 'off';
+  const item = { date, type, name: String(raw.name || '').slice(0, 40) };
+  if (type === 'swap') {
+    const wd = Number(raw.weekday);
+    item.weekday = wd >= 1 && wd <= 7 ? Math.round(wd) : 1;
+  }
+  return item;
+}
+
+export function normalizeSemester(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
-  const seed = makeSeedState();
-  const s = src.settings && typeof src.settings === 'object' ? src.settings : {};
+  const semesterStart = /^\d{4}-\d{2}-\d{2}$/.test(String(src.semesterStart || src.startDate || ''))
+    ? String(src.semesterStart || src.startDate)
+    : `${new Date().getFullYear()}-08-31`;
+  const meta = inferTermFromDate(semesterStart);
+  const periods =
+    Array.isArray(src.periods) && src.periods.length
+      ? src.periods.map((p) => ({ start: String(p?.start || '08:00'), end: String(p?.end || '08:45') }))
+      : clone(DEFAULT_PERIODS);
+  const notes = {};
+  if (src.notes && typeof src.notes === 'object') {
+    for (const [k, v] of Object.entries(src.notes)) notes[k] = normalizeNote(v);
+  }
+  const holidays = Array.isArray(src.holidays) ? src.holidays.map(normalizeHoliday).filter(Boolean) : [];
+  holidays.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  return {
+    id: src.id || uid('sem'),
+    academicYear: String(src.academicYear || meta.academicYear),
+    term: Number(src.term) === 2 ? 2 : 1,
+    semesterStart,
+    totalWeeks: clampInt(src.totalWeeks, 1, 60, SEED_TOTAL_WEEKS),
+    campus: String(src.campus ?? '大学城校区'),
+    periods,
+    reminders: src.reminders !== false,
+    seedRevision: clampInt(src.seedRevision, 0, 999, SEED_REVISION),
+    lastSavedAt: String(src.lastSavedAt || ''),
+    adapterConfig: {
+      jw: { endpoint: '', token: '' },
+      vip: { endpoint: '', token: '' },
+      course: { endpoint: '', token: '' },
+      ...(src.adapterConfig && typeof src.adapterConfig === 'object' ? src.adapterConfig : {}),
+    },
+    archived: !!src.archived,
+    createdAt: String(src.createdAt || new Date().toISOString()),
+    courses: Array.isArray(src.courses) ? src.courses.map(normalizeCourse) : [],
+    tasks: Array.isArray(src.tasks) ? src.tasks.map(normalizeTask) : [],
+    notes,
+    projects: Array.isArray(src.projects) ? src.projects.map(normalizeProject) : [],
+    holidays,
+  };
+}
+
+// 旧版（单学期）数据 → 多学期结构
+function migrateLegacyState(legacy, seed) {
+  const s = legacy.settings && typeof legacy.settings === 'object' ? legacy.settings : {};
   let periods =
     Array.isArray(s.periods) && s.periods.length
       ? s.periods.map((p) => ({ start: String(p?.start || '08:00'), end: String(p?.end || '08:45') }))
       : clone(DEFAULT_PERIODS);
   let totalWeeks = clampInt(s.totalWeeks, 1, 60, SEED_TOTAL_WEEKS);
-  let courses = Array.isArray(src.courses) ? src.courses.map(normalizeCourse) : seed.courses;
-  const notes = {};
-  if (src.notes && typeof src.notes === 'object') {
-    for (const [k, v] of Object.entries(src.notes)) notes[k] = normalizeNote(v);
-  }
+  let courses = Array.isArray(legacy.courses) ? legacy.courses.map(normalizeCourse) : seed.semesters[0].courses;
   const revision = clampInt(s.seedRevision, 0, 999, 0);
   if (revision < SEED_REVISION) {
     // 老版本默认节次只有 10 节：补上第 11、12 节，供实验课连堂使用
@@ -325,24 +391,48 @@ export function normalizeState(raw) {
     }
     // 本地课表仍是旧版示例课表（未改动过）时，换成官方课表 PDF 整理的完整课表
     if (courses.map(courseFingerprint).sort().join(';') === LEGACY_SEED_KEYS.join(';')) {
-      courses = seed.courses;
+      courses = seed.semesters[0].courses;
     }
     if (totalWeeks < SEED_TOTAL_WEEKS) totalWeeks = SEED_TOTAL_WEEKS;
   }
-  return {
-    settings: {
-      semesterStart: /^\d{4}-\d{2}-\d{2}$/.test(String(s.semesterStart || '')) ? s.semesterStart : seed.settings.semesterStart,
-      totalWeeks,
-      campus: String(s.campus ?? seed.settings.campus),
-      periods,
-      reminders: s.reminders !== false,
-      seedRevision: SEED_REVISION,
-      adapterConfig: { ...seed.settings.adapterConfig, ...(s.adapterConfig && typeof s.adapterConfig === 'object' ? s.adapterConfig : {}) },
-    },
+  const semester = normalizeSemester({
+    ...seed.semesters[0],
+    id: 'sem-migrated-1',
+    semesterStart: /^\d{4}-\d{2}-\d{2}$/.test(String(s.semesterStart || '')) ? s.semesterStart : seed.semesters[0].semesterStart,
+    totalWeeks,
+    campus: String(s.campus ?? seed.semesters[0].campus),
+    periods,
+    reminders: s.reminders !== false,
+    seedRevision: SEED_REVISION,
+    adapterConfig: { ...seed.semesters[0].adapterConfig, ...(s.adapterConfig && typeof s.adapterConfig === 'object' ? s.adapterConfig : {}) },
     courses,
-    tasks: Array.isArray(src.tasks) ? src.tasks.map(normalizeTask) : seed.tasks,
-    notes,
-    projects: Array.isArray(src.projects) ? src.projects.map(normalizeProject) : seed.projects,
+    tasks: Array.isArray(legacy.tasks) ? legacy.tasks : seed.semesters[0].tasks,
+    notes: legacy.notes && typeof legacy.notes === 'object' ? legacy.notes : {},
+    projects: Array.isArray(legacy.projects) ? legacy.projects : seed.semesters[0].projects,
+    holidays: [],
+  });
+  return {
+    version: SCHEMA_VERSION,
+    activeSemesterId: semester.id,
+    semesters: [semester],
+    platforms: Array.isArray(legacy.platforms) ? legacy.platforms.map(normalizePlatform) : clone(DEFAULT_PLATFORMS),
+  };
+}
+
+export function normalizeState(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const seed = makeSeedState();
+  if (!Array.isArray(src.semesters) || !src.semesters.length) {
+    // 兼容 v1 单学期数据 / 空数据
+    if (Array.isArray(src.courses) || src.settings) return migrateLegacyState(src, seed);
+    return seed;
+  }
+  const semesters = src.semesters.map(normalizeSemester);
+  const activeSemesterId = semesters.some((s) => s.id === src.activeSemesterId) ? src.activeSemesterId : semesters[0].id;
+  return {
+    version: SCHEMA_VERSION,
+    activeSemesterId,
+    semesters,
     platforms: Array.isArray(src.platforms) ? src.platforms.map(normalizePlatform) : seed.platforms,
   };
 }
@@ -351,6 +441,17 @@ function loadState() {
   try {
     const text = localStorage.getItem(STORAGE_KEY);
     if (text) return normalizeState(JSON.parse(text));
+    const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (legacy) {
+      const migrated = normalizeState(JSON.parse(legacy));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(serialize(migrated)));
+        localStorage.removeItem(LEGACY_STORAGE_KEY);
+      } catch {
+        /* 写入失败时下次再迁移 */
+      }
+      return migrated;
+    }
   } catch (err) {
     console.warn('[store] 读取本地数据失败，将使用示例数据', err);
   }
@@ -358,6 +459,34 @@ function loadState() {
 }
 
 export const state = loadState();
+
+// 把当前学期（state.semesters 里被选中的那个）绑定到 state 的常用字段上，
+// 这样各页面继续用 state.courses / state.tasks / state.notes / state.settings 即可，
+// 切换学期只需要重新绑定一次。
+function bindSemester() {
+  const sem = state.semesters.find((s) => s.id === state.activeSemesterId) || state.semesters[0];
+  state.activeSemesterId = sem.id;
+  state.settings = sem;
+  state.courses = sem.courses;
+  state.tasks = sem.tasks;
+  state.notes = sem.notes;
+  state.projects = sem.projects;
+  state.holidays = sem.holidays;
+  state.semester = sem;
+  return sem;
+}
+
+bindSemester();
+
+// 落盘用的结构：只保存学期数据 + 平台等全局信息（state.settings 只是引用，不重复存）
+function serialize(src = state) {
+  return {
+    version: SCHEMA_VERSION,
+    activeSemesterId: src.activeSemesterId,
+    semesters: src.semesters,
+    platforms: src.platforms,
+  };
+}
 
 const listeners = new Set();
 
@@ -377,9 +506,10 @@ export function emit() {
 }
 
 export function save() {
+  if (typeof localStorage === 'undefined') return false;
   try {
     state.settings.lastSavedAt = new Date().toISOString();
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(serialize()));
     return true;
   } catch (err) {
     console.warn('[store] 保存失败', err);
@@ -397,6 +527,155 @@ export function replaceState(next) {
   const normalized = normalizeState(next);
   for (const key of Object.keys(state)) delete state[key];
   Object.assign(state, normalized);
+  bindSemester();
+}
+
+/* ---------- 学期管理 ---------- */
+
+export function listSemesters() {
+  return state.semesters.slice().sort((a, b) => String(a.semesterStart).localeCompare(String(b.semesterStart)));
+}
+
+export function getSemester(id) {
+  return state.semesters.find((s) => s.id === id) || null;
+}
+
+export function activeSemester() {
+  return state.semesters.find((s) => s.id === state.activeSemesterId) || state.semesters[0];
+}
+
+export function semesterName(sem) {
+  return semesterTitle(sem || state.semester || {});
+}
+
+export function semesterRange(sem) {
+  const s = sem || state.semester;
+  return { start: s.semesterStart, end: semesterEndDate(s.semesterStart, s.totalWeeks) };
+}
+
+// 新建学期：可指定第一教学周起始日期，可选从某个已有学期复制课程
+export function createSemester({ academicYear, term, semesterStart, totalWeeks, campus, copyFromId = '', setActive = false } = {}) {
+  const meta = inferTermFromDate(semesterStart || new Date().toISOString().slice(0, 10));
+  const sem = normalizeSemester({
+    id: uid('sem'),
+    academicYear: academicYear || meta.academicYear,
+    term: Number(term) === 2 ? 2 : 1,
+    semesterStart,
+    totalWeeks: clampInt(totalWeeks, 1, 60, 20),
+    campus: campus || state.settings.campus,
+    periods: clone(DEFAULT_PERIODS),
+    reminders: state.settings.reminders,
+    adapterConfig: clone(state.settings.adapterConfig),
+    courses: [],
+    tasks: [],
+    notes: {},
+    projects: [],
+    holidays: [],
+    createdAt: new Date().toISOString(),
+  });
+  if (copyFromId) {
+    const from = getSemester(copyFromId);
+    if (from) sem.courses = from.courses.map((c) => normalizeCourse({ ...c, id: uid('c') }));
+  }
+  state.semesters.push(sem);
+  if (setActive) state.activeSemesterId = sem.id;
+  bindSemester();
+  commit();
+  return sem;
+}
+
+export function updateSemesterMeta(id, patch = {}) {
+  const sem = getSemester(id);
+  if (!sem) return null;
+  const next = normalizeSemester({ ...sem, ...patch, id: sem.id, courses: sem.courses, tasks: sem.tasks, notes: sem.notes, projects: sem.projects, holidays: sem.holidays });
+  // 保留原有数据对象引用，避免页面持有旧引用
+  sem.academicYear = next.academicYear;
+  sem.term = next.term;
+  sem.semesterStart = next.semesterStart;
+  sem.totalWeeks = next.totalWeeks;
+  sem.campus = next.campus;
+  bindSemester();
+  commit();
+  return sem;
+}
+
+export function switchSemester(id) {
+  const sem = getSemester(id);
+  if (!sem) return false;
+  state.activeSemesterId = sem.id;
+  bindSemester();
+  commit();
+  return true;
+}
+
+export function setSemesterArchived(id, archived = true) {
+  const sem = getSemester(id);
+  if (!sem) return null;
+  sem.archived = !!archived;
+  commit();
+  return sem;
+}
+
+export function deleteSemester(id) {
+  if (state.semesters.length <= 1) return false;
+  const idx = state.semesters.findIndex((s) => s.id === id);
+  if (idx < 0) return false;
+  state.semesters.splice(idx, 1);
+  if (!state.semesters.some((s) => s.id === state.activeSemesterId)) {
+    state.activeSemesterId = state.semesters[0].id;
+  }
+  bindSemester();
+  commit();
+  return true;
+}
+
+// 把某个学期的课程复制到另一个学期（用于下学期提前规划）
+export function copyCoursesBetween(fromId, toId, { mode = 'merge' } = {}) {
+  const from = getSemester(fromId);
+  const to = getSemester(toId);
+  if (!from || !to || from.id === to.id) return 0;
+  const incoming = from.courses.map((c) => normalizeCourse({ ...c, id: uid('c') }));
+  if (mode === 'replace') {
+    const count = incoming.length;
+    to.courses.splice(0, to.courses.length, ...incoming);
+    bindSemester();
+    commit();
+    return count;
+  }
+  const existing = new Set(to.courses.map(courseKey));
+  let added = 0;
+  for (const c of incoming) {
+    const key = courseKey(c);
+    if (existing.has(key)) continue;
+    existing.add(key);
+    to.courses.push(c);
+    added++;
+  }
+  bindSemester();
+  commit();
+  return added;
+}
+
+/* ---------- 节假日与调休 ---------- */
+
+export function addHoliday(partial = {}) {
+  const item = normalizeHoliday(partial);
+  if (!item) return null;
+  const sem = activeSemester();
+  sem.holidays = sem.holidays.filter((h) => h.date !== item.date);
+  sem.holidays.push(item);
+  sem.holidays.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  state.holidays = sem.holidays;
+  commit();
+  return item;
+}
+
+export function removeHoliday(date) {
+  const sem = activeSemester();
+  const before = sem.holidays.length;
+  sem.holidays = sem.holidays.filter((h) => h.date !== date);
+  state.holidays = sem.holidays;
+  if (sem.holidays.length !== before) commit();
 }
 
 /* ---------- 每日记事本 ---------- */
@@ -529,8 +808,10 @@ function courseKey(c) {
   return [c.name, c.day, c.startPeriod, c.endPeriod, c.weeks, c.room].join('|');
 }
 
-// 批量导入课程并编排：replace 覆盖当前课表；merge 仅追加不重复的课程
-export function importCourses(candidates, { mode = 'replace' } = {}) {
+// 批量导入课程并编排：replace 覆盖目标学期的课表；merge 仅追加不重复的课程
+// semesterId 为空时导入到当前学期；指定其它学期则可提前导入下学期课表
+export function importCourses(candidates, { mode = 'replace', semesterId = '' } = {}) {
+  const target = semesterId ? getSemester(semesterId) || activeSemester() : activeSemester();
   const incoming = [];
   const seen = new Set();
   for (const raw of candidates || []) {
@@ -543,18 +824,19 @@ export function importCourses(candidates, { mode = 'replace' } = {}) {
   }
   let added = 0;
   if (mode === 'merge') {
-    const existing = new Set(state.courses.map(courseKey));
+    const existing = new Set(target.courses.map(courseKey));
     for (const c of incoming) {
       const key = courseKey(c);
       if (existing.has(key)) continue;
       existing.add(key);
-      state.courses.push(c);
+      target.courses.push(c);
       added++;
     }
   } else {
-    state.courses.splice(0, state.courses.length, ...incoming);
+    target.courses.splice(0, target.courses.length, ...incoming);
     added = incoming.length;
   }
+  bindSemester();
   commit();
   return added;
 }
@@ -612,30 +894,38 @@ export function deletePlatform(id) {
 /* ---------- 数据导入 / 导出 ---------- */
 
 export function exportPayload() {
-  return { app: 'study-cockpit', version: 1, exportedAt: new Date().toISOString(), data: clone(state) };
+  return { app: 'study-cockpit', version: SCHEMA_VERSION, exportedAt: new Date().toISOString(), data: clone(serialize()) };
 }
 
 export function importData(rawObj) {
   const data = rawObj && rawObj.app === 'study-cockpit' && rawObj.data ? rawObj.data : rawObj;
-  if (!data || typeof data !== 'object' || !('settings' in data || 'courses' in data || 'tasks' in data)) {
+  if (!data || typeof data !== 'object' || !('semesters' in data || 'settings' in data || 'courses' in data || 'tasks' in data)) {
     throw new Error('文件格式不正确：不是「学习驾驶舱」的备份文件');
   }
   replaceState(data);
   commit();
 }
 
+// 恢复示例数据：只重置「当前学期」的课程 / 任务 / 记事 / 项目，其它学期保留
 export function resetDemoData() {
-  replaceState(makeSeedState());
+  const seed = makeSeedState().semesters[0];
+  const sem = activeSemester();
+  sem.courses = seed.courses.map((c) => normalizeCourse({ ...c }));
+  sem.tasks = seed.tasks.map((t) => normalizeTask({ ...t }));
+  sem.projects = seed.projects.map((p) => normalizeProject({ ...p }));
+  sem.notes = {};
+  bindSemester();
   commit();
 }
 
 export function clearAllData() {
-  const next = makeSeedState();
-  next.courses = [];
-  next.tasks = [];
-  next.projects = [];
-  next.notes = {};
-  replaceState(next);
+  const sem = activeSemester();
+  sem.courses = [];
+  sem.tasks = [];
+  sem.projects = [];
+  sem.notes = {};
+  sem.holidays = [];
+  bindSemester();
   commit();
 }
 

@@ -672,6 +672,18 @@ function describeWeeks(spec) {
   return parsed.valid ? describeWeekSegments(parsed.segments) : String(spec || '');
 }
 
+function semesterOptions() {
+  return state.semesters
+    .slice()
+    .sort((a, b) => String(a.semesterStart).localeCompare(String(b.semesterStart)))
+    .map((s) => {
+      const label = `${s.academicYear} 学年 · 第${Number(s.term) === 2 ? '二' : '一'}学期（${s.semesterStart} 起，${s.totalWeeks} 周）`;
+      const mark = s.id === state.activeSemesterId ? ' · 当前' : '';
+      return `<option value="${esc(s.id)}" ${s.id === state.activeSemesterId ? 'selected' : ''}>${esc(label + mark)}</option>`;
+    })
+    .join('');
+}
+
 function periodText(item) {
   const periods = state.settings.periods;
   const span = item.endPeriod > item.startPeriod ? `${item.startPeriod}-${item.endPeriod}` : `${item.startPeriod}`;
@@ -765,10 +777,16 @@ export function openJwImportModal({ initialItems = null, onDone = null } = {}) {
         ${parsed.skipped ? `<p class="field-hint">已跳过 ${parsed.skipped} 条无效或重复记录。</p>` : ''}
         <div class="jw-mode">
           <span class="field-label">导入方式：</span>
-          <label class="check-inline"><input type="radio" name="jw-mode" value="replace" checked> 覆盖当前课表（推荐）</label>
+          <label class="check-inline"><input type="radio" name="jw-mode" value="replace" checked> 覆盖该学期课表（推荐）</label>
           <label class="check-inline"><input type="radio" name="jw-mode" value="merge"> 仅追加新课程（保留现有课程）</label>
         </div>
-        <p class="field-hint">导入后会自动按课程统一配色、按星期与节次排版；单双周与「非本周」会在课表中自动识别。</p>
+        <div class="jw-mode">
+          <span class="field-label">导入到学期：</span>
+          <select id="jw-target-semester" class="jw-semester-select">
+            ${semesterOptions()}
+          </select>
+        </div>
+        <p class="field-hint">导入后会自动按课程统一配色、按星期与节次排版；单双周与「非本周」会在课表中自动识别。下学期课表也可以提前导入（先到「学期管理」新建学期即可在这里选到）。</p>
       </div>`;
     if (confirmBtn) confirmBtn.disabled = false;
   };
@@ -846,13 +864,17 @@ export function openJwImportModal({ initialItems = null, onDone = null } = {}) {
       wrap.querySelector('#jw-confirm').addEventListener('click', () => {
         if (!parsed || !parsed.items.length) return;
         const mode = (previewEl.querySelector('input[name="jw-mode"]:checked') || { value: 'replace' }).value;
+        const targetSelect = previewEl.querySelector('#jw-target-semester');
+        const semesterId = targetSelect ? targetSelect.value : '';
+        const targetSem = state.semesters.find((s) => s.id === semesterId);
         const incoming = parsed.items.map((it) => ({ ...it }));
-        const added = importCourses(incoming, { mode });
+        const added = importCourses(incoming, { mode, semesterId });
         const unique = new Set(incoming.map((it) => it.name)).size;
+        const where = targetSem && targetSem.id !== state.activeSemesterId ? `（${targetSem.academicYear} 第${targetSem.term === 2 ? '二' : '一'}学期）` : '';
         toast(
           mode === 'replace'
-            ? `已导入 ${added} 个上课时段（${unique} 门课），课表已重新编排`
-            : `已追加 ${added} 个新上课时段`,
+            ? `已导入 ${added} 个上课时段（${unique} 门课）${where}，课表已重新编排`
+            : `已追加 ${added} 个新上课时段${where}`,
           'success',
           4200
         );

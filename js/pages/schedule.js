@@ -3,6 +3,7 @@ import { courseColor, COURSE_COLOR_KEYS } from '../course-colors.js';
 import { state, createCourse, updateCourse, deleteCourse } from '../store.js';
 import { esc, openModal, confirmDialog, toast } from '../utils.js';
 import { openJwImportModal, decodeJwParam } from '../jw-import.js';
+import { buildWeekGrid, holidayLabel } from '../semester-logic.js';
 import {
   parseWeekSpec,
   normalizeWeekSpec,
@@ -16,7 +17,6 @@ import {
   fmtMD,
   fmtYMD,
   getCoursesForDay,
-  getActiveCoursesInWeek,
   getPeriodRange,
   WEEKDAY_NAMES,
 } from '../schedule-logic.js';
@@ -43,27 +43,79 @@ function slotCells(periodCount) {
   return parts.join('');
 }
 
-function courseBlocks(settings, week, includeInactive) {
+// 把一周的课程排成「本周上的课 + 灰色的其它周次课程」。
+// 灰色的课程如果和本周课程占用同一格（或多门灰色课挤在同一格），只保留一个代表，避免叠在一起看不清。
+function layoutWeek(week, weekDates) {
+  const grid = buildWeekGrid({
+    courses: state.courses,
+    week,
+    weekDates,
+    holidays: state.holidays,
+    includeInactive: true,
+    includeOutOfRange: true,
+  });
+  return grid.map((dayInfo) => {
+    const active = dayInfo.courses.filter((c) => c.status === 'active');
+    const ghosts = [];
+    for (const c of dayInfo.courses.filter((x) => x.status !== 'active')) {
+      const s = Number(c.startPeriod) || 1;
+      const e = Math.max(s, Number(c.endPeriod) || s);
+      const clashActive = active.some((a) => s <= Number(a.endPeriod) && Number(a.startPeriod) <= e);
+      if (clashActive) continue;
+      const group = ghosts.find((g) => g.startPeriod <= e && s <= g.endPeriod);
+      if (group) {
+        group.items.push(c);
+        if (c.status === 'inactive') group.status = 'inactive';
+      } else {
+        ghosts.push({ startPeriod: s, endPeriod: e, items: [c], status: c.status });
+      }
+    }
+    return { ...dayInfo, active, ghosts };
+  });
+}
+
+function courseBlocks(settings, week, weekDates, showGhosts) {
   const parts = [];
   const periodCount = settings.periods.length;
-  for (let day = 1; day <= 7; day++) {
-    const list = getCoursesForDay(state.courses, week, day, { includeInactive });
-    for (const c of list) {
-      const color = courseColor(c.color);
-      const start = Math.max(1, Math.min(periodCount, Number(c.startPeriod) || 1));
-      const end = Math.max(start, Math.min(periodCount, Number(c.endPeriod) || start));
-      const range = getPeriodRange(settings.periods, start, end);
-      const span = end - start + 1;
-      const compact = span === 1 ? 'compact' : span === 2 ? 'short' : '';
-      parts.push(`
-        <button type="button" class="course-block ${c.status === 'inactive' ? 'inactive' : ''} ${compact}" style="grid-column:${day + 1}; grid-row:${start + 1} / ${end + 2}; background:${color.bg}" data-course-id="${esc(c.id)}" title="${esc(c.name)}">
-          <span class="cb-name">${c.status === 'inactive' ? '<em class="cb-tag">非本周</em>' : ''}${esc(c.name)}</span>
+  const days = layoutWeek(week, weekDates);
+  const clampRange = (c) => {
+    const start = Math.max(1, Math.min(periodCount, Number(c.startPeriod) || 1));
+    const end = Math.max(start, Math.min(periodCount, Number(c.endPeriod) || start));
+    return { start, end };
+  };
+  const push = (day, c, { ghostClass = '', tag = '', title = '' } = {}) => {
+    const color = courseColor(c.color);
+    const { start, end } = clampRange(c);
+    const range = getPeriodRange(settings.periods, start, end);
+    const span = end - start + 1;
+    const compact = span === 1 ? 'compact' : span === 2 ? 'short' : '';
+    parts.push(`
+        <button type="button" class="course-block ${ghostClass} ${compact}" style="grid-column:${day + 1}; grid-row:${start + 1} / ${end + 2}; background:${color.bg}" data-course-id="${esc(c.id)}" title="${esc(title || c.name)}">
+          <span class="cb-name">${tag}${esc(c.name)}</span>
           ${c.room ? `<span class="cb-meta">@${esc(c.room)}</span>` : ''}
           ${c.teacher ? `<span class="cb-meta">${esc(c.teacher)}</span>` : ''}
           ${span >= 2 ? `<span class="cb-time">${esc(range.text)}</span>` : ''}
         </button>`);
+  };
+
+  days.forEach((info, index) => {
+    const day = index + 1;
+    for (const c of info.active) {
+      const tag = c.moved ? '<em class="cb-tag">调课</em>' : c.swappedIn ? '<em class="cb-tag">调休</em>' : '';
+      push(day, c, { tag, title: `${c.name}${c.movedFrom ? `（由 ${c.movedFrom} 调来）` : ''}` });
     }
-  }
+    if (!showGhosts) return;
+    for (const g of info.ghosts) {
+      const rep = g.items[0];
+      const more = g.items.length > 1 ? ` +${g.items.length - 1}` : '';
+      const label = g.status === 'inactive' ? '非本周' : '其它周次';
+      push(day, rep, {
+        ghostClass: g.status === 'inactive' ? 'inactive' : 'outofrange',
+        tag: `<em class="cb-tag">${label}${more}</em>`,
+        title: `${rep.name}（${label}${more ? `，另有 ${g.items.length - 1} 门课也在该时段` : ''}）`,
+      });
+    }
+  });
   return parts.join('');
 }
 
@@ -78,7 +130,11 @@ export function render(root, ctx) {
   const weekDates = getWeekDates(settings.semesterStart, week);
   const todayStr = fmtYMD(now);
   const periodCount = settings.periods.length;
-  const activeCourses = getActiveCoursesInWeek(state.courses, week);
+  const daysLayout = layoutWeek(week, weekDates);
+  const activeCourses = daysLayout.flatMap((d) => d.active);
+  const ghostCount = daysLayout.reduce((n, d) => n + d.ghosts.length, 0);
+  const holidayNotes = daysLayout.filter((d) => d.holiday).map((d) => ({ date: d.dateStr, text: holidayLabel(d.holiday) }));
+  const showGhosts = ghostCount > 0 && showInactive;
 
   const page = document.createElement('div');
   page.className = 'page schedule-page';
@@ -95,14 +151,19 @@ export function render(root, ctx) {
         </div>
         <button class="icon-btn" data-week-step="1" ${week >= settings.totalWeeks ? 'disabled' : ''} aria-label="下一周">${icon('chevronRight', 18)}</button>
         ${week !== currentWeek ? `<button class="btn btn-ghost btn-sm" data-week-today>${icon('today', 14)} 回到本周（第 ${currentWeek} 周）</button>` : `<span class="chip chip-accent">${icon('today', 13)} 本周</span>`}
-        <span class="muted small">本周 ${activeCourses.length} 门课</span>
+        <span class="muted small">本周 ${activeCourses.length} 门课${ghostCount ? ` · 非本周 ${ghostCount} 门` : ''}</span>
       </div>
       <div class="toolbar-actions">
-        <label class="check-inline"><input type="checkbox" id="show-inactive" ${showInactive ? 'checked' : ''}> 显示非本周课程</label>
+        <label class="check-inline ${ghostCount ? '' : 'is-disabled'}" title="${ghostCount ? '显示本周不上、但在其它周次会上课的课程（灰色显示）' : '本周所有课程都在上，没有非本周课程'}">
+          <input type="checkbox" id="show-inactive" ${showGhosts ? 'checked' : ''} ${ghostCount ? '' : 'disabled'}>
+          显示非本周课程${ghostCount ? `（${ghostCount}）` : '（无）'}
+        </label>
         <button class="btn btn-sm btn-primary-soft" id="jw-import-btn" title="导入课表 PDF，或从教务系统一键抓取并自动编排">${icon('upload', 15)} 导入课表</button>
         <button class="btn btn-primary btn-sm" id="add-course-btn">${icon('plus', 15)} 添加课程</button>
       </div>
     </div>
+
+    ${holidayNotes.length ? `<div class="schedule-holiday-bar">${holidayNotes.map((h) => `<span class="pill pill-warn">${icon('flag', 13)} ${esc(h.date)} ${esc(h.text)}</span>`).join('')}</div>` : ''}
 
     <div class="card schedule-board-wrap">
       <div class="schedule-board" style="--slots:${periodCount}">
@@ -111,7 +172,9 @@ export function render(root, ctx) {
           .map((d, i) => {
             const day = i + 1;
             const isToday = fmtYMD(d) === todayStr;
-            return `<button class="sched-day-head ${isToday ? 'is-today' : ''}" data-add-day="${day}" title="点击添加${WEEKDAY_NAMES[i]}的课程">${WEEKDAY_NAMES[i]}${isToday ? '<span class="today-tag">今天</span>' : ''}<small>${fmtMD(d)}</small></button>`;
+            const info = daysLayout[i];
+            const mark = info.off ? '<span class="day-tag off">停课</span>' : info.swapped ? '<span class="day-tag swap">调休</span>' : '';
+            return `<button class="sched-day-head ${isToday ? 'is-today' : ''} ${info.off ? 'is-off' : ''}" data-add-day="${day}" title="点击添加${WEEKDAY_NAMES[i]}的课程">${WEEKDAY_NAMES[i]}${isToday ? '<span class="today-tag">今天</span>' : ''}${mark}<small>${fmtMD(d)}</small></button>`;
           })
           .join('')}
         ${settings.periods
@@ -121,13 +184,14 @@ export function render(root, ctx) {
           )
           .join('')}
         ${slotCells(periodCount)}
-        ${courseBlocks(settings, week, showInactive)}
+        ${courseBlocks(settings, week, weekDates, showGhosts)}
       </div>
     </div>
 
     <div class="schedule-legend">
       <span class="legend-item"><i class="legend-swatch"></i> 本周课程</span>
       <span class="legend-item"><i class="legend-swatch inactive"></i> 非本周（单双周交替）</span>
+      <span class="legend-item"><i class="legend-swatch ghost"></i> 其它周次（本学期才上）</span>
       <span class="legend-item"><i class="legend-swatch empty"></i> 点击空白格添加课程</span>
       <span class="legend-item">${icon('info', 13)} 周次写法：1-18、1-15单、2-16双、1-8,10-16</span>
     </div>

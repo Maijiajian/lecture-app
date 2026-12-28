@@ -3439,3 +3439,251 @@ kbd {
   color: var(--text-2);
   font-family: inherit;
 }
+
+/* ============ 多学期 / 学期管理 ============ */
+.semester-hero {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 26px;
+  justify-content: space-between;
+  align-items: flex-start;
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.22), rgba(14, 116, 144, 0.16));
+}
+.semester-hero-main h2 {
+  margin: 8px 0 6px;
+  font-size: 20px;
+  letter-spacing: 0.2px;
+}
+.semester-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.semester-hero-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(120px, 1fr));
+  gap: 10px 18px;
+}
+.semester-hero-stats div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.semester-hero-stats small {
+  color: var(--text-3);
+  font-size: 11px;
+}
+.semester-hero-stats strong {
+  font-size: 14px;
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+}
+.semester-list {
+  display: grid;
+  gap: 12px;
+}
+.semester-card {
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: rgba(10, 22, 46, 0.6);
+  padding: 14px 16px;
+}
+.semester-card.is-active {
+  border-color: rgba(96, 165, 250, 0.55);
+  box-shadow: 0 10px 26px rgba(2, 8, 23, 0.35);
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.16), rgba(10, 22, 46, 0.7));
+}
+.semester-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.semester-card-head h3 {
+  margin: 0 0 4px;
+  font-size: 15.5px;
+}
+.semester-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px 16px;
+  margin: 12px 0;
+}
+.semester-meta dt {
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 500;
+}
+.semester-meta dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+}
+.semester-meta small {
+  color: var(--text-3);
+  font-size: 11px;
+}
+.semester-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.holiday-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  align-items: end;
+  margin: 12px 0;
+}
+.holiday-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.holiday-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(15, 30, 62, 0.62);
+  border: 1px solid var(--border);
+}
+.holiday-list li > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.holiday-list small {
+  color: var(--text-3);
+  font-weight: 400;
+}
+.semester-preview {
+  margin-top: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(10, 22, 46, 0.7);
+  border: 1px solid var(--border);
+}
+.semester-preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: baseline;
+  margin-bottom: 8px;
+}
+.semester-preview-weeks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.week-chip-mini {
+  display: inline-flex;
+  gap: 4px;
+  align-items: baseline;
+  padding: 3px 8px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  background: rgba(59, 130, 246, 0.16);
+  border: 1px solid rgba(96, 165, 250, 0.28);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.week-chip-mini i {
+  font-style: normal;
+  color: #93c5fd;
+}
+.week-table-wrap {
+  max-height: 60vh;
+  overflow: auto;
+}
+.week-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.week-table th,
+.week-table td {
+  padding: 7px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.week-table th {
+  position: sticky;
+  top: 0;
+  background: rgba(10, 22, 46, 0.96);
+  color: var(--text-3);
+  font-weight: 600;
+  font-size: 12px;
+}
+.week-table small {
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+/* 课表：调休提示、其它周次幽灵块、禁用态复选 */
+.schedule-holiday-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 2px;
+}
+.check-inline.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.day-tag {
+  font-size: 9px;
+  padding: 0 4px;
+  margin-left: 3px;
+  border-radius: 5px;
+  font-weight: 700;
+  vertical-align: 1px;
+}
+.day-tag.off {
+  background: rgba(248, 113, 113, 0.22);
+  color: #fca5a5;
+}
+.day-tag.swap {
+  background: rgba(251, 191, 36, 0.22);
+  color: #fcd34d;
+}
+.sched-day-head.is-off {
+  opacity: 0.75;
+}
+.sched-day-head.is-off small {
+  text-decoration: line-through;
+}
+.course-block.outofrange {
+  opacity: 0.22;
+  filter: saturate(0.4);
+  border-style: dashed;
+}
+.course-block.outofrange:hover {
+  opacity: 0.6;
+}
+.legend-swatch.ghost {
+  opacity: 0.25;
+  border: 1px dashed rgba(255, 255, 255, 0.6);
+  background: rgba(59, 130, 246, 0.5);
+}
+.holiday-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+
+/* 隐藏属性优先于 .field 的 display（节假日表单的「按星期几」） */
+.holiday-form .field[hidden],
+[hidden] {
+  display: none !important;
+}

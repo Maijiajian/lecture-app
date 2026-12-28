@@ -1,5 +1,6 @@
 import { icon } from '../icons.js';
 import { state, save, emit, getNote, noteHasContent, createTask } from '../store.js';
+import { getSessionsForDate } from '../semester-logic.js';
 import { esc, toast, debounce, hhmm, fmtDateCN, fmtTimestamp, truncate, openModal, downloadFile, copyText } from '../utils.js';
 import {
   fmtYMD,
@@ -118,7 +119,13 @@ function buildHtml() {
   const info = getWeekInfo(d, settings.semesterStart, settings.totalWeeks);
   const week = clampWeek(info.week, settings.totalWeeks);
   const note = getNote(selectedDate);
-  const courses = getCoursesForDay(state.courses, week, info.weekday, { includeInactive: false });
+  const courses = getSessionsForDate({
+    courses: state.courses,
+    week,
+    dateStr: selectedDate,
+    holidays: state.holidays,
+    includeInactive: false,
+  });
   const tasksDue = state.tasks.filter((t) => t.dueAt && t.dueAt.slice(0, 10) === selectedDate);
   const completedTasks = state.tasks.filter((t) => {
     if (!t.completedAt) return false;

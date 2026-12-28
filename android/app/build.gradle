@@ -3,8 +3,8 @@ plugins {
 }
 
 // 版本号与网页版 js/app-version.js 保持一致（tests/app-version.test.mjs 会校验）
-def appVersion = '1.1.0'
-def appVersionCode = 11000
+def appVersion = '1.2.0'
+def appVersionCode = 12000
 
 android {
     namespace 'com.maijiajian.studycockpit'

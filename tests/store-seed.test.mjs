@@ -48,11 +48,12 @@ const legacyState = () => ({
 
 test('内置课表：官方课表 PDF 的 24 个上课时段与 12 节次 / 22 周', () => {
   const seed = makeSeedState();
-  assert.equal(seed.courses.length, 24);
-  assert.equal(seed.settings.periods.length, 12);
-  assert.equal(seed.settings.totalWeeks, 22);
+  const sem = seed.semesters[0];
+  assert.equal(sem.courses.length, 24);
+  assert.equal(sem.periods.length, 12);
+  assert.equal(sem.totalWeeks, 22);
   // 第 17 周（单周）实际上的课：复变 6-18双 在第 17 周不上
-  const names = getActiveCoursesInWeek(seed.courses, 17).map((c) => `${c.day}-${c.startPeriod}:${c.name}`);
+  const names = getActiveCoursesInWeek(sem.courses, 17).map((c) => `${c.day}-${c.startPeriod}:${c.name}`);
   assert.deepEqual(names.sort(), [
     '1-1:复变函数和积分变换',
     '1-3:理论力学Ⅰ',
@@ -67,10 +68,12 @@ test('内置课表：官方课表 PDF 的 24 个上课时段与 12 节次 / 22 �
 
 test('升级迁移：未改动过的旧示例课表被替换为 PDF 课表，记事等数据保留', () => {
   const next = normalizeState(legacyState());
-  assert.equal(next.courses.length, 24);
-  assert.equal(next.settings.periods.length, 12);
-  assert.equal(next.settings.totalWeeks, 22);
-  assert.equal(next.notes['2026-12-26'].study, '我的学习收获');
+  const sem = next.semesters[0];
+  assert.equal(sem.courses.length, 24);
+  assert.equal(sem.periods.length, 12);
+  assert.equal(sem.totalWeeks, 22);
+  assert.equal(sem.notes['2026-12-26'].study, '我的学习收获');
+  assert.equal(next.activeSemesterId, sem.id);
 });
 
 test('升级迁移：用户自己改过的课表不被覆盖，只补节次与总周数', () => {
@@ -85,16 +88,42 @@ test('升级迁移：用户自己改过的课表不被覆盖，只补节次与�
     color: 'blue',
   });
   const next = normalizeState(custom);
-  assert.equal(next.courses.length, 13);
-  assert.ok(next.courses.some((c) => c.id === 'c-custom'));
-  assert.equal(next.settings.periods.length, 12);
-  assert.equal(next.settings.totalWeeks, 22);
+  const sem = next.semesters[0];
+  assert.equal(sem.courses.length, 13);
+  assert.ok(sem.courses.some((c) => c.id === 'c-custom'));
+  assert.equal(sem.periods.length, 12);
+  assert.equal(sem.totalWeeks, 22);
 });
 
 test('升级迁移：已是新版本的数据不会被再次改动', () => {
   const current = makeSeedState();
   const edited = normalizeState(current);
-  edited.courses.shift();
+  edited.semesters[0].courses.shift();
   const again = normalizeState(JSON.parse(JSON.stringify(edited)));
-  assert.equal(again.courses.length, 23);
+  assert.equal(again.semesters[0].courses.length, 23);
+});
+
+test('多学期：多个学期互不影响，切换当前学期只改绑定的数据', () => {
+  const raw = makeSeedState();
+  raw.semesters.push({
+    id: 'sem-next',
+    academicYear: '2026-2027',
+    term: 2,
+    semesterStart: '2027-03-01',
+    totalWeeks: 20,
+    courses: [{ id: 'c-next-1', name: '下学期的课', day: 1, startPeriod: 1, endPeriod: 2, weeks: '1-20', color: 'blue' }],
+    tasks: [],
+    notes: {},
+    projects: [],
+    holidays: [],
+  });
+  const next = normalizeState(raw);
+  assert.equal(next.semesters.length, 2);
+  assert.equal(next.semesters[1].courses.length, 1);
+  assert.equal(next.semesters[1].academicYear, '2026-2027');
+  assert.equal(next.semesters[1].term, 2);
+  assert.equal(next.semesters[1].semesterStart, '2027-03-01');
+  // activeSemesterId 无效时回落到第一个学期
+  raw.activeSemesterId = 'not-exist';
+  assert.equal(normalizeState(raw).activeSemesterId, normalizeState(raw).semesters[0].id);
 });

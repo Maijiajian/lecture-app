@@ -1,6 +1,7 @@
 import { icon } from '../icons.js';
 import { courseColor } from '../course-colors.js';
-import { state, toggleTaskDone, getNote, noteHasContent, noteStreak } from '../store.js';
+import { state, toggleTaskDone, getNote, noteHasContent, noteStreak, semesterName, listSemesters } from '../store.js';
+import { getSessionsForDate, holidayLabel, resolveHoliday, semesterProgress } from '../semester-logic.js';
 import {
   esc,
   getGreeting,
@@ -65,7 +66,14 @@ export function render(root, ctx) {
   const week = clampWeek(info.week, settings.totalWeeks);
   const todayStr = fmtYMD(now);
   const weekDates = getWeekDates(settings.semesterStart, week);
-  const todayCourses = getCoursesForDay(state.courses, week, info.weekday).filter((c) => c.status === 'active');
+  const todayHoliday = resolveHoliday(todayStr, state.holidays);
+  const todayCourses = getSessionsForDate({
+    courses: state.courses,
+    week,
+    dateStr: todayStr,
+    holidays: state.holidays,
+    includeInactive: false,
+  }).filter((c) => c.status === 'active');
   const pending = state.tasks.filter((t) => t.status !== 'done');
   const overdueCount = pending.filter(isOverdue).length;
   const soonCount = pending.filter((t) => {
@@ -96,6 +104,10 @@ export function render(root, ctx) {
   const recentNote = recentNoteDate ? getNote(recentNoteDate) : null;
 
   const weekProgress = Math.round((info.weekday / 7) * 100);
+  const semProgress = semesterProgress(state.semester, now);
+  const nextSemester = listSemesters()
+    .filter((s) => s.id !== state.semester.id && semesterProgress(s, now).before)
+    .map((s) => ({ id: s.id, title: s.academicYear.replace(/^\d{4}-/, '') + ' ' + (s.term === 2 ? '第二学期' : '第一学期') }))[0];
   const todayPeriods = todayCourses.reduce((n, c) => n + Math.max(1, c.endPeriod - c.startPeriod + 1), 0);
 
   const greeting = getGreeting(now.getHours());
@@ -179,9 +191,12 @@ export function render(root, ctx) {
         <div class="hero-date-line">${esc(fmtDateCN(now))}</div>
         <h2 class="hero-greeting">${greeting}，今天也要稳步推进 ✨</h2>
         <div class="hero-chips">
+          <a class="chip chip-accent" href="#/semesters" title="学期管理">${icon('layers', 13)} ${esc(semesterName())}</a>
           <span class="chip chip-accent">${icon('calendar', 13)} 第 ${week} 周 · ${parityLabel(week)}</span>
           <span class="chip">${icon('pin', 13)} ${esc(settings.campus || '校区未设置')}</span>
           <span class="chip">${fmtMD(weekDates[0])} – ${fmtMD(weekDates[6])}</span>
+          <span class="chip">学期进度 ${semProgress.percent}%</span>
+          ${nextSemester ? `<a class="chip" href="#/semesters" title="下学期课表">${icon('arrowRight', 13)} 下学期 · ${esc(nextSemester.title)}</a>` : ''}
           ${info.inSemester ? '' : `<span class="chip chip-warn">${info.beforeSemester ? '尚未开学' : '已过本学期'}</span>`}
         </div>
       </div>
@@ -207,9 +222,10 @@ export function render(root, ctx) {
       <div class="dash-col">
         <section class="card">
           <div class="card-head">
-            <h3>${icon('calendar', 16)} 今日课程 · ${WEEKDAY_NAMES[info.weekday - 1]}</h3>
+            <h3>${icon('calendar', 16)} 今日课程 · ${WEEKDAY_NAMES[info.weekday - 1]}${todayHoliday ? ` · ${esc(holidayLabel(todayHoliday))}` : ''}</h3>
             <a class="link" href="#/schedule?week=${week}">完整课表 ${icon('chevronRight', 14)}</a>
           </div>
+          ${todayHoliday && todayHoliday.type === 'off' ? `<p class="muted small holiday-note">${icon('flag', 13)} ${esc(holidayLabel(todayHoliday))}，今天不用上课。</p>` : ''}
           ${todayCourseHtml}
         </section>
         <section class="card">
