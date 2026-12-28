@@ -41,7 +41,8 @@ import java.util.Locale;
 public class MainActivity extends Activity {
 
     private static final String APP_HOST = "appassets.androidplatform.net";
-    private static final String START_URL = "https://" + APP_HOST + "/assets/index.html";
+    // 网站文件打包在 assets/public 下，WebViewAssetLoader 的 /assets/ 前缀对应 APK 的 assets/ 目录
+    private static final String START_URL = "https://" + APP_HOST + "/assets/public/index.html";
     private static final int REQUEST_FILE_CHOOSER = 1001;
     private static final int MAX_REDIRECTS = 6;
 
